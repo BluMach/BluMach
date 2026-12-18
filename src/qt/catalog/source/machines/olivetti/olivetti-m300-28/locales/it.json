@@ -1,10 +1,21 @@
 {
   "product.olivetti-m300-28.summary": "L’M300 con 486SX documentato insieme al PCS44 e predisposto per i487SX o OverDrive.",
   "product.olivetti-m300-28.history": "L’M300-28 portò il 486SX nella gamma M300. Olivetti documenta questo modello e il PCS44 nello stesso capitolo di servizio, con scheda BA362.",
-  "product.olivetti-m300-28.warning": "Scheda storica in fase di ricerca.",
-  "product.olivetti-m300-28.architecture": "La scheda ammetteva aggiornamenti di processore e RAM. La guida indica i487SX a 25 MHz o OverDrive a 25/50 MHz, 4 MB saldati e SIMM da 4, 8 o 16 MB. Il video integrato è OAK OTI-077.",
-  "product.olivetti-m300-28.firmware": "La revisione del BIOS aiuta a identificare la configurazione di servizio. La guida indica V032004K.25.",
-  "product.olivetti-m300-28.verified": "L’identità è stata verificata nella documentazione Olivetti. La scheda resta in fase di ricerca.",
-  "product.olivetti-m300-28.limitations": "Restano da verificare il firmware e l’avvio e da reperire una fotografia con diritti di pubblicazione chiari.",
-  "product.olivetti-m300-28.guide": "Olivetti, Personal Computer – Pocket Service Guide, 35-1."
+  "product.olivetti-m300-28.warning": "Profilo BA362 sperimentale con BIOS V032004G.25. Fornisci separatamente firmware e supporti di avvio. Fedeltà fisica e periferiche opzionali non sono completamente convalidate.",
+  "product.olivetti-m300-28.architecture": "La BA362 combina i486SX a 25 MHz, VLSI VL82C486 e VL82C113A, National PC87311 e Oak OTI-077 integrato con 512 KB fissi di fabbrica. Ai 4 MB saldati si aggiunge una SIMM da 4, 8 o 16 MB, per totali di 4, 8, 12 o 20 MB. La guida documenta espansioni i487SX/OverDrive; questo modello seleziona l’i486SX di base.",
+  "product.olivetti-m300-28.firmware": "L’immagine conservata V032004G.25 da 128 KiB contiene Award 3.20.04g-25 e Oak VGA V1.06. La guida registra questa revisione G e la successiva V032004K.25. I byte corrispondono al set 86Box conservato; il donatore fisico resta ignoto. Nessuna ROM viene distribuita.",
+  "product.olivetti-m300-28.verified": "Dimensione e SHA-256 del BIOS sono verificati. POST a freddo e sonda di avvio superati con 4, 8, 12 e 20 MB, con memoria e codici tastiera attesi; superata anche la prova con ricompilatore e 4 MB. Setup ha salvato la CMOS. DOS 5 ha avviato e scritto/letto un file su dischetto. DOS ha partizionato, formattato e avviato un IDE da 40 MB; reset completo, Ctrl+Alt+Canc e nuovo processo sono tornati a DOS. Il disco è rimasto identico byte per byte e i file di sistema corrispondono al dischetto sorgente. Vedere i limiti nelle note BA362.",
+  "product.olivetti-m300-28.limitations": "Sperimentale: restano da verificare la fedeltà fisica completa, gli aggiornamenti CPU, i conflitti di espansione, la programmazione Flash e i ponticelli reali. La lettura ereditata della scheda a D80h e il modello RAMDAC sono approssimazioni. Identificatore pcs44c e percorso ROM sono mantenuti per compatibilità: indicano questo profilo BA362; il distinto PCS 44/C con BA2033 resta in ricerca. Setup indica 40 MHz mentre il bus CPU è configurato a 25 MHz; il testo deriva dalla porta 90h non modellata; il comportamento fisico del registro resta da verificare. Restano da provare temporizzazione grafica, cambio data RTC, XMS/paginazione, diagnostica del produttore e interazione manuale con Configura.",
+  "product.olivetti-m300-28.guide": "Olivetti, Personal Computer – Pocket Service Guide, 35-1.",
+  "product.olivetti-m300-28.rom_layout": "Un’immagine combinata da 131072 byte a E0000h; anche l’Oak integrato legge la ROM video dallo stesso file. SHA-256: 1924749e52a396b9a16f09da7257e0605d566d447a7648eda033c62b04f82ee3.",
+  "product.olivetti-m300-28.board_reference": "TH99: M300-28 / PCS44 (BA362), disposizione, connettori e JP1/JP6/JP7. La guida del produttore completa il campo BIOS non identificato.",
+  "product.olivetti-m300-28.creation.cpu": "Intel i486SX · 25 MHz · interprete · senza i487SX",
+  "product.olivetti-m300-28.creation.firmware": "V032004G.25 · BIOS Award + VGA Oak · 128 KiB",
+  "product.olivetti-m300-28.creation.storage.none": "Senza disco fisso",
+  "product.olivetti-m300-28.creation.storage.ide-40": "Disco IDE vuoto da 40 MB · CHS 977/5/17",
+  "product.olivetti-m300-28.creation.note": "Profilo BA362 sperimentale con Oak integrato da 512 KB fissi e floppy da 1,44 MB. Una CMOS nuova può richiedere F1 e Setup tramite Ctrl+Alt+Esc. L’immagine IDE opzionale è vuota: fornisci e installa DOS separatamente. L’identificatore storico pcs44c non indica il PCS 44/C con BA2033.",
+  "product.olivetti-m300-28.creation.memory.4096": "4 MB",
+  "product.olivetti-m300-28.creation.memory.8192": "8 MB",
+  "product.olivetti-m300-28.creation.memory.12288": "12 MB",
+  "product.olivetti-m300-28.creation.memory.20480": "20 MB"
 }

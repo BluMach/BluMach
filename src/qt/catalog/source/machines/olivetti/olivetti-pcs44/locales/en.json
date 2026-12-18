@@ -1,10 +1,22 @@
 {
   "product.olivetti-pcs44.summary": "The PCS 44 shared the BA362 platform with the M300-28.",
   "product.olivetti-pcs44.history": "L’Unità documented the PCS 44 in September 1992 among Olivetti’s new 486SX compatibles. The service guide grouped it with the M300-28.",
-  "product.olivetti-pcs44.warning": "Historical sheet under research.",
-  "product.olivetti-pcs44.architecture": "Graphics were integrated on the motherboard. The guide lists OTI-077, National 87C311 and V032004K.25 Flash BIOS for the BA362.",
-  "product.olivetti-pcs44.verified": "The configuration was checked against the cited sources. BluMach validation is pending.",
-  "product.olivetti-pcs44.limitations": "Firmware verification, boot tests and a photograph with clear publication rights are pending.",
+  "product.olivetti-pcs44.warning": "Experimental BA362 profile with BIOS V032004G.25. Supply firmware and boot media separately. Physical hardware fidelity and optional peripherals are not fully validated.",
+  "product.olivetti-pcs44.architecture": "BA362 combines a 25 MHz i486SX, VLSI VL82C486 and VL82C113A, National PC87311, and integrated Oak OTI-077 with a factory-fixed 512 KB. Its 4 MB soldered bank accepts one 4, 8 or 16 MB SIMM, for totals of 4, 8, 12 or 20 MB. The guide documents optional i487SX/OverDrive upgrades; this template selects the base i486SX.",
+  "product.olivetti-pcs44.verified": "The BIOS size and SHA-256 are verified. Cold POST and a boot-sector probe passed at 4, 8, 12 and 20 MB, with the expected conventional/extended memory and keyboard codes. The 4 MB recompiler run also passed. Setup saved CMOS; DOS 5 booted and wrote/read a floppy file. DOS partitioned, formatted and booted a 40 MB IDE disk; hard reset, Ctrl+Alt+Del and a new process returned to DOS. The disk remained byte-identical and its system files matched the source floppy. See the BA362 machine notes for limits.",
+  "product.olivetti-pcs44.limitations": "Experimental: complete physical validation, optional CPU upgrades, expansion conflicts, flash programming and real jumper behavior remain open. The inherited D80h board readout and RAMDAC model are approximations. The old pcs44c configuration ID and ROM path are retained for compatibility; they identify this BA362 profile, while the separate PCS 44/C with BA2033 remains under research. Setup reports 40 MHz although the configured CPU bus is 25 MHz; its speed text reads unmodelled port 90h; the physical register semantics remain unverified. Graphics timing, RTC rollover, XMS/paging and manufacturer diagnostics remain untested. Manual desktop Configure interactions are pending.",
   "product.olivetti-pcs44.guide": "Olivetti, Pocket Service Guide, vol. I, §35.",
-  "product.olivetti-pcs44.press": "L’Unità, 25 September 1992, p. 16."
+  "product.olivetti-pcs44.press": "L’Unità, 25 September 1992, p. 16.",
+  "product.olivetti-pcs44.firmware": "The preserved 128 KiB V032004G.25 image contains Award 3.20.04g-25 and Oak VGA V1.06. The service guide lists this G revision and the later V032004K.25. The selected bytes match the preserved 86Box set; their physical donor remains unidentified. No ROM is distributed.",
+  "product.olivetti-pcs44.rom_layout": "One combined 131072-byte image at E0000h; the onboard Oak device also reads its video ROM from that file. SHA-256: 1924749e52a396b9a16f09da7257e0605d566d447a7648eda033c62b04f82ee3.",
+  "product.olivetti-pcs44.board_reference": "TH99: M300-28 / PCS44 (BA362), board layout, connectors and JP1/JP6/JP7. Its unidentified BIOS field is supplemented by the manufacturer service guide.",
+  "product.olivetti-pcs44.creation.cpu": "Intel i486SX · 25 MHz · interpreter · no i487SX",
+  "product.olivetti-pcs44.creation.firmware": "V032004G.25 · Award BIOS + Oak VGA · 128 KiB",
+  "product.olivetti-pcs44.creation.storage.none": "No hard disk",
+  "product.olivetti-pcs44.creation.storage.ide-40": "Blank 40 MB IDE disk · CHS 977/5/17",
+  "product.olivetti-pcs44.creation.note": "Experimental BA362 profile with fixed 512 KB onboard Oak video and a 1.44 MB floppy drive. Fresh CMOS may require F1 and Setup configuration with Ctrl+Alt+Esc. The optional IDE image is empty; provide and install DOS separately. The legacy pcs44c ID does not denote the BA2033 PCS 44/C.",
+  "product.olivetti-pcs44.creation.memory.4096": "4 MB",
+  "product.olivetti-pcs44.creation.memory.8192": "8 MB",
+  "product.olivetti-pcs44.creation.memory.12288": "12 MB",
+  "product.olivetti-pcs44.creation.memory.20480": "20 MB"
 }

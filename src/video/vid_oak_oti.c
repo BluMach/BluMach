@@ -531,7 +531,8 @@ oti_init(const device_t *info)
             break;
         case OTI_077_PCS44C:
             romfn          = BIOS_077_PCS44C_PATH;
-            oti->vram_size = device_get_config_int("memory");
+            /* BA362 has a factory-fixed 512 KB; the legacy ID is retained. */
+            oti->vram_size = 512;
             oti->pos = 0x08; /* Tell the BIOS the I/O ports are already enabled to avoid a double I/O handler mess. */
             io_sethandler(0x46e8, 1, oti_pos_in, NULL, NULL, oti_pos_out, NULL, NULL, oti);
             break;
@@ -830,7 +831,7 @@ const device_t oti077_acer100t_device = {
     .config        = oti077_acer100t_config
 };
 const device_t oti077_pcs44c_device = {
-    .name          = "Oak OTI-077 On-Board (Olivetti PCS 44/C)",
+    .name          = "Oak OTI-077 On-Board (Olivetti BA362)",
     .internal_name = "oti077_pcs44c",
     .flags         = DEVICE_ISA,
     .local         = 7,
@@ -840,8 +841,8 @@ const device_t oti077_pcs44c_device = {
     .available     = oti077_pcs44c_available,
     .speed_changed = oti_speed_changed,
     .force_redraw  = oti_force_redraw,
-    .machine       = "Olivetti PCS 44/C",
-    .config        = oti077_acer100t_config
+    .machine       = "Olivetti M300-28 / PCS 44",
+    .config        = NULL
 };
 
 const device_t oti077_pb400_device = {

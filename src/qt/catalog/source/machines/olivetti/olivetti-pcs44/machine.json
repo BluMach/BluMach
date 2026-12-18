@@ -4,14 +4,21 @@
     "id": "olivetti-pcs44",
     "visible": true,
     "manufacturer_id": "olivetti",
-    "family_id": "olivetti-m",
+    "family_id": "olivetti-pcs",
     "name": "Olivetti PCS 44",
     "summary_key": "product.olivetti-pcs44.summary",
     "history_key": "product.olivetti-pcs44.history",
     "warning_key": "product.olivetti-pcs44.warning",
-    "status": "research",
+    "status": "experimental",
     "aliases": [],
-    "tags": [],
+    "tags": [
+      "BA362",
+      "i486SX",
+      "25 MHz",
+      "VLSI VL82C486",
+      "Oak OTI-077",
+      "IDE"
+    ],
     "facets": {
       "video": [
         "svga"
@@ -24,15 +31,30 @@
       ],
       "cpu_generation": [
         "x86_486"
+      ],
+      "storage_interface": [
+        "floppy",
+        "ide"
       ]
     },
     "hardware": {
       "cpu": "Intel i486SX · 25 MHz",
-      "memory": "4–20 MB",
-      "video": "Oak OTI-077 · SVGA"
+      "memory": "4 / 8 / 12 / 20 MB",
+      "video": "Oak OTI-077 · 512 KB",
+      "board": "BA362",
+      "chipset": "VLSI VL82C486 + VL82C113A",
+      "floppy": "National PC87311 · 3.5″ 1.44 MB",
+      "interfaces": "IDE · RS-232 · Centronics · PS/2 mouse"
     },
     "firmware": {
-      "required": true
+      "required": true,
+      "known_sets": [
+        "V032004G.25 · Award 3.20.04g-25 · combined system/Oak ROM · 128 KiB",
+        "V032004K.25 · documented; not selected"
+      ],
+      "required_files": [
+        "machines/pcs44c/V032004G.25"
+      ]
     },
     "technical": [
       {
@@ -42,6 +64,20 @@
           {
             "label_key": "technical.label.cpu_bus",
             "value_key": "product.olivetti-pcs44.architecture"
+          }
+        ]
+      },
+      {
+        "title_key": "technical.section.firmware",
+        "evidence_key": "technical.evidence.traceable",
+        "entries": [
+          {
+            "label_key": "technical.label.bios_revision",
+            "value_key": "product.olivetti-pcs44.firmware"
+          },
+          {
+            "label_key": "technical.label.rom_layout",
+            "value_key": "product.olivetti-pcs44.rom_layout"
           }
         ]
       },
@@ -72,10 +108,184 @@
             "label_key": "technical.label.source_notes",
             "value_key": "product.olivetti-pcs44.press",
             "url": "https://archivio.unita.news/"
+          },
+          {
+            "label_key": "technical.label.manual",
+            "value_key": "product.olivetti-pcs44.board_reference",
+            "url": "https://th99.infania.net/m/M-O/33344.htm"
           }
         ]
       }
     ],
-    "period": "1992"
+    "period": "1992",
+    "platform_id": "olivetti-pcs44-platform",
+    "blumach_emulation": "improved",
+    "creation": {
+      "status": "experimental",
+      "directory_prefix": "olivetti-pcs44",
+      "facts": [
+        {
+          "label_key": "creation.label.cpu",
+          "value_key": "product.olivetti-pcs44.creation.cpu"
+        },
+        {
+          "label_key": "creation.label.firmware",
+          "value_key": "product.olivetti-pcs44.creation.firmware"
+        }
+      ],
+      "fields": [
+        {
+          "id": "memory",
+          "label_key": "creation.label.memory",
+          "default": "4096",
+          "choices": [
+            {
+              "id": "4096",
+              "label_key": "product.olivetti-pcs44.creation.memory.4096",
+              "status": "experimental",
+              "set": [
+                {
+                  "section": "Machine",
+                  "key": "mem_size",
+                  "value": 4096
+                }
+              ]
+            },
+            {
+              "id": "8192",
+              "label_key": "product.olivetti-pcs44.creation.memory.8192",
+              "status": "experimental",
+              "set": [
+                {
+                  "section": "Machine",
+                  "key": "mem_size",
+                  "value": 8192
+                }
+              ]
+            },
+            {
+              "id": "12288",
+              "label_key": "product.olivetti-pcs44.creation.memory.12288",
+              "status": "experimental",
+              "set": [
+                {
+                  "section": "Machine",
+                  "key": "mem_size",
+                  "value": 12288
+                }
+              ]
+            },
+            {
+              "id": "20480",
+              "label_key": "product.olivetti-pcs44.creation.memory.20480",
+              "status": "experimental",
+              "set": [
+                {
+                  "section": "Machine",
+                  "key": "mem_size",
+                  "value": 20480
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "storage",
+          "label_key": "creation.label.hard_disk",
+          "default": "none",
+          "choices": [
+            {
+              "id": "none",
+              "label_key": "product.olivetti-pcs44.creation.storage.none",
+              "status": "experimental",
+              "set": []
+            },
+            {
+              "id": "ide-40",
+              "label_key": "product.olivetti-pcs44.creation.storage.ide-40",
+              "status": "experimental",
+              "set": [
+                {
+                  "section": "Hard disks",
+                  "key": "hdd_01_fn",
+                  "value": "ba362-ide-40mb.img"
+                },
+                {
+                  "section": "Hard disks",
+                  "key": "hdd_01_parameters",
+                  "value": "17, 5, 977, 0, ide"
+                },
+                {
+                  "section": "Hard disks",
+                  "key": "hdd_01_ide_channel",
+                  "value": "0:0"
+                }
+              ],
+              "generated_files": [
+                {
+                  "path": "ba362-ide-40mb.img",
+                  "size": 42519040
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "note_keys": [
+        "product.olivetti-pcs44.creation.note"
+      ],
+      "configuration": [
+        {
+          "section": "General",
+          "values": {
+            "vid_renderer": "qt_software"
+          }
+        },
+        {
+          "section": "Machine",
+          "values": {
+            "cpu_family": "i486sx",
+            "cpu_speed": 25000000,
+            "cpu_multi": 1,
+            "cpu_use_dynarec": 0,
+            "fpu_type": "none",
+            "mem_size": 4096
+          }
+        },
+        {
+          "section": "Video",
+          "values": {
+            "gfxcard": "internal"
+          }
+        },
+        {
+          "section": "Input devices",
+          "values": {
+            "keyboard_type": "keyboard_at",
+            "mouse_type": "none"
+          }
+        },
+        {
+          "section": "Storage controllers",
+          "values": {
+            "fdc": "internal",
+            "hdc_1": "internal"
+          }
+        },
+        {
+          "section": "Floppy and CD-ROM drives",
+          "values": {
+            "fdd_01_type": "35_2hd",
+            "fdd_02_type": "none"
+          }
+        }
+      ]
+    }
+  },
+  "platform_order": 225,
+  "platform": {
+    "id": "olivetti-pcs44-platform",
+    "emulator_machine_id": "pcs44c",
+    "architecture": "i486SX"
   }
 }
