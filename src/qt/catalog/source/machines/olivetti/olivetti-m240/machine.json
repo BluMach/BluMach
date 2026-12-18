@@ -91,7 +91,8 @@
         "entries": [
           {
             "label_key": "technical.label.bios_identity",
-            "value_key": "product.olivetti-m240.technical.firmware"
+            "value_key": "product.olivetti-m240.technical.firmware",
+            "url": "https://github.com/86Box/roms/tree/f2b2daa0f445b767a22bdf4584e274f327f98ccd/machines/m240"
           }
         ]
       },

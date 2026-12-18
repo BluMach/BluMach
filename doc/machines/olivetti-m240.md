@@ -43,8 +43,9 @@ All paths are relative to the user's ROM directory. Files are not included.
 | `hdd/st506/wd1002a_wx1-62-000094-032.bin` | 8192 | `f3b56e6631548fdbac3fad8f631d502a33cfaddbb36557e8d6751d51eddf7775` |
 
 The PCHM/PCHL pair is interleaved into 32 KiB at F8000h. It matches the
-[86Box ROM repository](https://github.com/86Box/roms/tree/f2b2daa0f445b767a22bdf4584e274f327f98ccd/machines/m240)
-at that revision; its physical donor and board revision remain unidentified.
+86Box ROM repository at revision `f2b2daa0f445b767a22bdf4584e274f327f98ccd`;
+the machine sheet carries the pinned provenance citation. Its physical donor
+and board revision remain unidentified.
 Matching bytes are provenance evidence, not redistribution permission.
 
 ## Runtime validation, 18 December 2026
