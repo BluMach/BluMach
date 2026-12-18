@@ -92,3 +92,35 @@ proof of a native Windows display defect.
 The full build's existing `pcs86-speed` test fails to link because `ppispeakon`
 is unresolved. The BluMach executable and the other 21 host contracts build and
 run. That unrelated test failure is retained, not removed or counted as a pass.
+
+## GO708 DIR noise and refresh follow-up, 18 December 2026
+
+The subsequent interactive report of dots during DIR and an approximately
+30 Hz indicator was reproduced on the same experimental profile. The selected
+device is the Olivetti GO708 OGC, which shares CGA configuration and extends its
+modes. The [Olivetti M240 manual, Appendix C, p. C-4](https://www.minuszerodegrees.net/manuals.htm#Olivetti)
+identifies GO708, 32 KB, 200/400-line output and J1/J2 monitor choices. That
+appendix does not establish oscillator frequency, refresh or VRAM arbitration.
+
+The inherited `ogc_device` uses `cga_config`, with snow enabled by default;
+`ogc_read()`/`ogc_write()` deliberately corrupt the character-fetch buffer to
+model it. An isolated DIR comparison changed only GO708 `snow_enabled`:
+one queued raw frame had 108 lit pixels in otherwise blank columns 400–639
+with snow enabled and zero with it disabled. This identifies the source of
+the emulated dots, not whether a real GO708 should produce them. No default
+or hardware behavior was changed.
+
+An independent guest probe measured vertical-status periods against the
+emulated PIT: **29.961568 Hz in text mode 03h** and **29.961192 Hz in mode 40h**,
+four samples each. These are emulated signal measurements, not physical monitor
+measurements. The Qt indicator counts rendered frames; here the near-30 rate
+also exists in guest-visible status. Earlier successful pixel-pattern tests
+do not establish correct scan timing.
+
+The shared `cga_out()` path recalculates CGA timings, while `ogc_out()` restores
+OGC timing only for the existing M19/GO380 standard-40h condition. This is a
+specific implementation lead, not evidence that the GO380 clock should be
+applied to GO708. Obtain GO708 clock, scan timing and VRAM arbitration evidence
+before changing these paths. No physical timing or snow-fidelity claim is made.
+The original measured witnesses, captures and failed instrumentation attempts
+remain in the private preservation record; no ROM, disk or manual is included.
