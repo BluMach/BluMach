@@ -56,6 +56,8 @@ static const uint32_t olivetti_m280_ram[] = { 1024, 2048, 3072, 0 };
 static const uint32_t olivetti_m290s_ram[] = { 1024, 3072, 5120, 0 };
 static const uint32_t olivetti_m290sp_ram[] = { 1024, 3072, 5120, 9216, 17408, 0 };
 static const uint32_t olivetti_m380_ram[] = { 1024, 2048, 4096, 8192, 16384, 32768, 49152, 0 };
+/* Pocket Service Guide, vol. I, 35-1: 4 MB soldered + one 4/8/16 MB SIMM. */
+static const uint32_t olivetti_ba362_ram[] = { 4096, 8192, 12288, 20480, 0 };
 extern const device_t t5200_device;
 
 const machine_filter_t machine_types[] = {
@@ -10577,7 +10579,8 @@ const machine_t machines[] = {
     },
     /* Has a VLSI VL82C113A SCAMP Combination I/O which holds the KBC. */
     {
-        .name              = "[VLSI 82C486] Olivetti PCS 44/C",
+        /* Retain pcs44c as the configuration ID; the documented board is BA362. */
+        .name              = "[VLSI 82C486] Olivetti M300-28 / PCS 44 (BA362)",
         .internal_name     = "pcs44c",
         .type              = MACHINE_TYPE_SOCKET1,
         .chipset           = MACHINE_CHIPSET_VLSI_VL82C486,
@@ -10599,9 +10602,10 @@ const machine_t machines[] = {
         .bus_flags = MACHINE_PS2,
         .flags     = MACHINE_IDE | MACHINE_VIDEO,
         .ram       = {
-            .min  = 1024,
+            .min  = 4096,
             .max  = 20480,
-            .step = 1024
+            .step = 4096,
+            .valid = olivetti_ba362_ram
         },
         .nvrmask                  = 127,
         .jumpered_ecp_dma         = 0,

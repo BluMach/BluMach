@@ -224,6 +224,7 @@ private slots:
         QVERIFY(catalog.isMachineSelectable(QStringLiteral("pc1512"), false));
         QVERIFY(catalog.isMachineSelectable(QStringLiteral("ibmxt"), false));
         QVERIFY(catalog.isMachineSelectable(QStringLiteral("m24"), false));
+        QVERIFY(catalog.isMachineSelectable(QStringLiteral("pcs44c"), false));
         QVERIFY(catalog.isMachineSelectable(QStringLiteral("m240"), false));
         // Missing catalogue data fails closed for BluMach-owned models only.
         BluMachCatalog unloaded;
@@ -366,6 +367,28 @@ private slots:
             QCOMPARE(creation.count(), 1);
             QCOMPARE(creation.at(0).at(0).toString(), QStringLiteral("olivetti-m240"));
             QCOMPARE(creation.at(0).at(1).toString(), QStringLiteral("m240"));
+        }
+        lang_id = 0;
+    }
+
+    void ba362CommercialModelsCreateTheirDocumentedBoard()
+    {
+        for (int locale = 0; locale < locales.size(); ++locale) {
+            lang_id = locale;
+            BluMachCollectionWidget widget;
+            auto *tree = widget.findChild<QTreeWidget *>();
+            QVERIFY(tree);
+            QSignalSpy creation(&widget, &BluMachCollectionWidget::createMachineRequested);
+            for (const auto &id : { "olivetti-m300-28", "olivetti-pcs44" }) {
+                auto *item = catalogueItem(tree, QString::fromLatin1(id));
+                QVERIFY(item);
+                tree->setCurrentItem(item);
+                creation.clear();
+                widget.createSelectedMachine();
+                QCOMPARE(creation.count(), 1);
+                QCOMPARE(creation.at(0).at(0).toString(), QString::fromLatin1(id));
+                QCOMPARE(creation.at(0).at(1).toString(), QStringLiteral("pcs44c"));
+            }
         }
         lang_id = 0;
     }

@@ -88,7 +88,7 @@ class M15ReleaseProfileTests(unittest.TestCase):
                 "olivetti-pcs-p-75-n", "olivetti-pcs-p-90-e-en", "olivetti-pcs-p-90-n",
                 "olivetti-pcs30-dx40", "olivetti-pcs30-sx40", "olivetti-pcs40-d250",
                 "olivetti-pcs40-d266", "olivetti-pcs40-dx33", "olivetti-pcs40-sx25",
-                "olivetti-pcs40-sx33", "olivetti-pcs42", "olivetti-pcs44", "olivetti-pcs44-c",
+                "olivetti-pcs40-sx33", "olivetti-pcs42", "olivetti-pcs44-c",
                 "olivetti-pcs5120", "olivetti-pcs5130", "olivetti-pcs5140", "olivetti-pcs52-e",
                 "olivetti-pcs6120", "olivetti-pcs6130", "olivetti-pcs6140", "olivetti-pcs6150",
                 "olivetti-pcs6160", "olivetti-philos-11", "olivetti-philos-20",

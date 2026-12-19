@@ -15,6 +15,8 @@ Detailed pages:
 - [Olivetti PCS 86](olivetti-pcs86.md)
 - [Olivetti PCS 286](olivetti-pcs286.md)
 - [Olivetti PCS 386SX](olivetti-pcs386sx.md)
+- [Olivetti PCS 44 / M300-28, BA362](olivetti-ba362.md): experimental corrected
+  VLSI/Oak profile; distinct from the BA2033 PCS 44/C.
 
 ## Preservation rules
 

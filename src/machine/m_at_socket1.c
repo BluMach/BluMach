@@ -684,7 +684,8 @@ machine_at_d824_init(const machine_t *model)
     return ret;
 }
 
-/* VLSI 82C486 */
+/* BA362: M300-28 / PCS 44, not the BA2033 PCS 44/C.
+   Keep the inherited initializer and ROM path for saved-configuration compatibility. */
 int
 machine_at_pcs44c_init(const machine_t *model)
 {
