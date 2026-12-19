@@ -9,7 +9,7 @@
     "summary_key": "product.olivetti-m240.summary",
     "history_key": "product.olivetti-m240.history",
     "warning_key": "product.olivetti-m240.warning",
-    "status": "research",
+    "status": "experimental",
     "period": "1987",
     "aliases": [
       "M240"
@@ -31,7 +31,8 @@
         "x86_8086"
       ],
       "storage_interface": [
-        "floppy"
+        "floppy",
+        "st506"
       ]
     },
     "hardware": {
@@ -44,7 +45,16 @@
       "interfaces": "RS-232-C · Centronics"
     },
     "firmware": {
-      "required": true
+      "required": true,
+      "known_sets": [
+        "2.12 · PCHM/PCHL · 2 × 16 KiB"
+      ],
+      "required_files": [
+        "machines/m240/olivetti_m240_pchm_2.12_low.bin",
+        "machines/m240/olivetti_m240_pchl_2.12_high.bin",
+        "hdd/st506/wd1002a_wx1-62-000094-032.bin",
+        "video/ogc/ogc graphics board go380 258 pqbq.bin"
+      ]
     },
     "technical": [
       {
@@ -81,7 +91,8 @@
         "entries": [
           {
             "label_key": "technical.label.bios_identity",
-            "value_key": "product.olivetti-m240.technical.firmware"
+            "value_key": "product.olivetti-m240.technical.firmware",
+            "url": "https://github.com/86Box/roms/tree/f2b2daa0f445b767a22bdf4584e274f327f98ccd/machines/m240"
           }
         ]
       },
@@ -121,7 +132,7 @@
           {
             "label_key": "technical.label.source_notes",
             "value_key": "product.olivetti-m240.technical.source_code",
-            "url": "https://github.com/BluMach/BluMach/blob/88f74ba30693e14b0003c656fa3ac578c3d85eed/src/machine/m_xt_olivetti.c"
+            "url": "https://github.com/BluMach/BluMach/blob/ff41bb689a472c70d5df53b7a3c218cdb197cce9/src/machine/m_xt_olivetti.c"
           },
           {
             "label_key": "technical.label.source_notes",
@@ -135,6 +146,85 @@
           }
         ]
       }
-    ]
+    ],
+    "platform_id": "olivetti-m240-platform",
+    "blumach_emulation": "improved",
+    "creation": {
+      "status": "experimental",
+      "directory_prefix": "olivetti-m240",
+      "facts": [
+        {
+          "label_key": "creation.label.cpu",
+          "value_key": "product.olivetti-m240.creation.cpu"
+        },
+        {
+          "label_key": "creation.label.memory",
+          "value_key": "product.olivetti-m240.creation.memory"
+        },
+        {
+          "label_key": "creation.label.firmware",
+          "value_key": "product.olivetti-m240.creation.firmware"
+        },
+        {
+          "label_key": "creation.label.floppy_drives",
+          "value_key": "product.olivetti-m240.creation.floppy"
+        }
+      ],
+      "note_keys": [
+        "product.olivetti-m240.creation.note"
+      ],
+      "configuration": [
+        {
+          "section": "General",
+          "values": {
+            "vid_renderer": "qt_software"
+          }
+        },
+        {
+          "section": "Machine",
+          "values": {
+            "cpu_family": "8086",
+            "cpu_speed": 10000000,
+            "cpu_multi": 1,
+            "cpu_use_dynarec": 0,
+            "fpu_type": "none",
+            "mem_size": 640
+          }
+        },
+        {
+          "section": "Video",
+          "values": {
+            "gfxcard": "ogc"
+          }
+        },
+        {
+          "section": "Input devices",
+          "values": {
+            "keyboard_type": "internal",
+            "mouse_type": "none"
+          }
+        },
+        {
+          "section": "Floppy and CD-ROM drives",
+          "values": {
+            "fdd_01_type": "525_2dd",
+            "fdd_02_type": "none"
+          }
+        },
+        {
+          "section": "Storage controllers",
+          "values": {
+            "fdc": "internal",
+            "hdc_1": "internal"
+          }
+        }
+      ]
+    }
+  },
+  "platform_order": 202,
+  "platform": {
+    "id": "olivetti-m240-platform",
+    "emulator_machine_id": "m240",
+    "architecture": "8086"
   }
 }
