@@ -56,7 +56,7 @@ jobs:
         shell: msys2 {0}
 
     strategy:
-      fail-fast: true
+      fail-fast: false
       matrix:
         include:
           - build: { name: Debug, preset: dev_debug, slug: -Debug }
@@ -142,7 +142,8 @@ jobs:
         run: ccache --show-stats
 
       - name: Generate package
-        run: cmake --install build
+        # Strip the installed copy, retaining the original debug binary in build.
+        run: cmake --install build --strip
 
       - name: Validate package
         run: >-
