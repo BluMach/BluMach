@@ -91,6 +91,7 @@ jobs:
           pacboy: >-
             ninja:p
             cmake:p
+            python:p
             ccache:p
             gcc:p
             pkgconf:p
