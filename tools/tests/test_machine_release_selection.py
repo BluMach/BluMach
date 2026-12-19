@@ -12,7 +12,7 @@ import catalog_builder
 
 
 # Native machines are selectable independently of the BluMach release list.
-BASE_EMULATOR_MODELS = {"pc1512", "m19", "m24", "pcs44c", "m290", "t1000", "t1200", "ibmxt"}
+BASE_EMULATOR_MODELS = {"pc1512", "m19", "m24", "m240", "pcs44c", "m290", "t1000", "t1200", "ibmxt"}
 
 
 class MachineReleaseSelectionTests(unittest.TestCase):
