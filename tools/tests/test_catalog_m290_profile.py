@@ -32,9 +32,14 @@ class M290ProfileTests(unittest.TestCase):
         self.assertEqual({c['id'] for c in fields['memory']['choices']}, {'1024', '2048'})
         self.assertEqual(fields['memory']['default'], '1024')
         self.assertEqual(fields['storage']['default'], 'none')
-        for memory, disk in itertools.product(fields['memory']['choices'], fields['storage']['choices']):
+        # The original Customer Test/System Setup disk is 5.25-inch 1.2 MB media.
+        self.assertEqual(fields['floppy']['default'], '525')
+        drives = {'525': '525_2hd', '35': '35_2hd'}
+        self.assertEqual({c['id'] for c in fields['floppy']['choices']}, set(drives))
+        for memory, disk, floppy in itertools.product(fields['memory']['choices'], fields['storage']['choices'],
+                                                      fields['floppy']['choices']):
             settings = {(r['section'], k): v for r in creation['configuration'] for k, v in r['values'].items()}
-            for choice in [memory, disk]:
+            for choice in [memory, disk, floppy]:
                 settings.update({(s['section'], s['key']): s['value'] for s in choice.get('set', [])})
             self.assertEqual(settings['Machine', 'cpu_family'], '286')
             self.assertEqual(settings['Machine', 'cpu_speed'], 12000000)
@@ -43,7 +48,7 @@ class M290ProfileTests(unittest.TestCase):
             self.assertEqual(settings['Olivetti M290', 'bios'], 'v117')
             self.assertEqual(settings['Video', 'gfxcard'], 'pvga1a')
             self.assertEqual(settings['Paradise PVGA1A #1', 'memory'], 256)
-            self.assertEqual(settings['Floppy and CD-ROM drives', 'fdd_01_type'], '35_2hd')
+            self.assertEqual(settings['Floppy and CD-ROM drives', 'fdd_01_type'], drives[floppy['id']])
             if disk['id'] != 'none':
                 self.assertEqual(settings['Storage controllers', 'hdc_1'], 'st506_at')
                 self.assertEqual(settings['Hard disks', 'hdd_01_parameters'], '17, 4, 612, 0, mfm')

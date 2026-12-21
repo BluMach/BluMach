@@ -26,5 +26,7 @@
   "product.olivetti-m290.creation.memory.2048": "2 MB",
   "product.olivetti-m290.creation.storage.none": "Sem disco rígido",
   "product.olivetti-m290.creation.storage.mfm20": "MFM vazio 20 MB · CHS 612/4/17",
-  "product.olivetti-m290.creation.note": "Perfil UC081/UC090 experimental, VGA externa compatível e unidade 1,44 MB. CMOS nova pode indicar RUN SETUP: use o utilitário M290 original. Customer Test usa uma unidade 1,2 MB, selecionável em Configurar. O MFM opcional está vazio; instale DOS separadamente. Perfil testado: 1/2 MB e PDPB 1.17. O perfil de disco rígido opcional ainda não foi validado em execução."
+  "product.olivetti-m290.creation.floppy.525": "A: 5,25″ · 1,2 MB",
+  "product.olivetti-m290.creation.floppy.35": "A: 3,5″ · 1,44 MB",
+  "product.olivetti-m290.creation.note": "Perfil UC081/UC090 experimental, VGA externa compatível. A unidade A: é por omissão de 5,25″ 1,2 MB, que lê a disquete original M290 Customer Test; a de 3,5″ 1,44 MB pode ser selecionada. CMOS nova pode indicar RUN SETUP: execute o System Setup a partir dessa disquete. O MFM opcional está vazio; instale DOS separadamente. Perfil testado: 1/2 MB e PDPB 1.17. O perfil de disco rígido opcional ainda não foi validado em execução."
 }

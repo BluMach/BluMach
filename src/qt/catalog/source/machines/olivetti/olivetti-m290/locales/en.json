@@ -26,5 +26,7 @@
   "product.olivetti-m290.creation.memory.2048": "2 MB",
   "product.olivetti-m290.creation.storage.none": "No hard disk",
   "product.olivetti-m290.creation.storage.mfm20": "Blank 20 MB MFM · CHS 612/4/17",
-  "product.olivetti-m290.creation.note": "Experimental UC081/UC090 profile with a compatible external VGA and 1.44 MB floppy. Fresh CMOS may report RUN SETUP; use the original M290 utility. Customer Test media uses a 1.2 MB drive, selectable in Configure. The optional MFM image is empty; provide and install DOS separately. Only 1/2 MB and PDPB 1.17 belong to this tested template. The optional hard-disk profile has not yet been runtime validated."
+  "product.olivetti-m290.creation.floppy.525": "A: 5.25″ · 1.2 MB",
+  "product.olivetti-m290.creation.floppy.35": "A: 3.5″ · 1.44 MB",
+  "product.olivetti-m290.creation.note": "Experimental UC081/UC090 profile with a compatible external VGA. Drive A: defaults to 5.25″ 1.2 MB, which reads the original M290 Customer Test disk; 3.5″ 1.44 MB is selectable. Fresh CMOS may report RUN SETUP; run System Setup from that disk. The optional MFM image is empty; provide and install DOS separately. Only 1/2 MB and PDPB 1.17 belong to this tested template. The optional hard-disk profile has not yet been runtime validated."
 }

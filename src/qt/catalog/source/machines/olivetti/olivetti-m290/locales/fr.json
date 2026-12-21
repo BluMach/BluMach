@@ -26,5 +26,7 @@
   "product.olivetti-m290.creation.memory.2048": "2 Mo",
   "product.olivetti-m290.creation.storage.none": "Sans disque dur",
   "product.olivetti-m290.creation.storage.mfm20": "MFM vide 20 Mo · CHS 612/4/17",
-  "product.olivetti-m290.creation.note": "Profil UC081/UC090 expérimental, VGA externe compatible et lecteur 1,44 Mo. Une CMOS neuve peut indiquer RUN SETUP : utiliser l’utilitaire M290 original. Customer Test utilise un lecteur 1,2 Mo, sélectionnable dans Configurer. Le MFM optionnel est vide ; installez votre DOS séparément. Profil testé : 1/2 Mo et PDPB 1.17. Le profil disque dur optionnel n’est pas encore validé en exécution."
+  "product.olivetti-m290.creation.floppy.525": "A: 5,25″ · 1,2 Mo",
+  "product.olivetti-m290.creation.floppy.35": "A: 3,5″ · 1,44 Mo",
+  "product.olivetti-m290.creation.note": "Profil UC081/UC090 expérimental, VGA externe compatible. Le lecteur A: est par défaut un 5,25″ 1,2 Mo, qui lit la disquette originale M290 Customer Test ; le 3,5″ 1,44 Mo est sélectionnable. Une CMOS neuve peut indiquer RUN SETUP : lancer System Setup depuis cette disquette. Le MFM optionnel est vide ; installez votre DOS séparément. Profil testé : 1/2 Mo et PDPB 1.17. Le profil disque dur optionnel n’est pas encore validé en exécution."
 }
