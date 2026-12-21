@@ -30,12 +30,13 @@
   "family.olivetti-pcs.table.status": "Catalogue BluMach",
   "family.olivetti-pcs.status.validated": "Fiche et création validées dans cette alpha",
   "family.olivetti-pcs.status.partial": "Fiche et création partielles dans cette alpha",
+  "family.olivetti-pcs.status.experimental": "Fiche et création expérimentales dans cette alpha",
   "family.olivetti-pcs.status.reference": "Référence historique ; pas de fiche publique",
   "family.olivetti-pcs.period.unknown": "Date non établie",
   "family.olivetti-pcs.table.pcs286s.memory": "1 Mo de série ; 2 ou 4 Mo avec extension.",
   "family.olivetti-pcs.table.pcs286s.storage": "Lecteur de disquettes de 1,44 Mo et disque de 40, 80 ou 120 Mo.",
   "family.olivetti-pcs.table.pcs286s.notes": "Version à 16 MHz avec carte TI TACT82300 et ASIC Olivetti OLIMCU16.",
-  "family.olivetti-pcs.table.pcs44.memory": "—",
-  "family.olivetti-pcs.table.pcs44.storage": "—",
-  "family.olivetti-pcs.table.pcs44.notes": "Deuxième série de 1992, pour les travaux plus lourds. Pas de fiche BluMach."
+  "family.olivetti-pcs.table.pcs44.memory": "4 Mo soudés ; jusqu’à 20 Mo avec une SIMM.",
+  "family.olivetti-pcs.table.pcs44.storage": "Lecteur de disquettes de 1,44 Mo et interface IDE.",
+  "family.olivetti-pcs.table.pcs44.notes": "Deuxième série de 1992, pour les travaux plus lourds. Carte BA362, partagée avec le M300-28 ; profil expérimental."
 }

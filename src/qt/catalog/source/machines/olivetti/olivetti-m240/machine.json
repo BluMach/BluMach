@@ -33,6 +33,9 @@
       "storage_interface": [
         "floppy",
         "st506"
+      ],
+      "video": [
+        "ogc"
       ]
     },
     "hardware": {
@@ -42,7 +45,7 @@
       "video": "OGC / OEC (EGA) / OVC (VGA)",
       "floppy": "5.25″ · 360 KB / 3.5″ · 720 KB",
       "hard_disk": "20 MB",
-      "interfaces": "RS-232-C · Centronics"
+      "interfaces": "RS-232C · Centronics"
     },
     "firmware": {
       "required": true,

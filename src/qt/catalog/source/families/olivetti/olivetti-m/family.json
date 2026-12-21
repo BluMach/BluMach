@@ -197,6 +197,26 @@
           ]
         },
         {
+          "id": "m240",
+          "cells": [
+            {
+              "value": "1987"
+            },
+            {
+              "value": "M240"
+            },
+            {
+              "value": "Intel 8086"
+            },
+            {
+              "value_key": "family.olivetti-m.format.desktop"
+            },
+            {
+              "value_key": "family.olivetti-m.status.alpha"
+            }
+          ]
+        },
+        {
           "id": "m15-plus",
           "cells": [
             {
@@ -553,6 +573,26 @@
             },
             {
               "value_key": "family.olivetti-m.status.partial"
+            }
+          ]
+        },
+        {
+          "id": "m300-28",
+          "cells": [
+            {
+              "value_key": "family.olivetti-m.period.unknown"
+            },
+            {
+              "value": "M300-28"
+            },
+            {
+              "value": "Intel 80486SX"
+            },
+            {
+              "value_key": "family.olivetti-m.format.desktop"
+            },
+            {
+              "value_key": "family.olivetti-m.status.alpha"
             }
           ]
         }
