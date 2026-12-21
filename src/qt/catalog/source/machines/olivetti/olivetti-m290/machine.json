@@ -261,6 +261,37 @@
               ]
             }
           ]
+        },
+        {
+          "id": "floppy",
+          "label_key": "creation.label.floppy_drives",
+          "default": "525",
+          "choices": [
+            {
+              "id": "525",
+              "label_key": "product.olivetti-m290.creation.floppy.525",
+              "status": "experimental",
+              "set": [
+                {
+                  "section": "Floppy and CD-ROM drives",
+                  "key": "fdd_01_type",
+                  "value": "525_2hd"
+                }
+              ]
+            },
+            {
+              "id": "35",
+              "label_key": "product.olivetti-m290.creation.floppy.35",
+              "status": "experimental",
+              "set": [
+                {
+                  "section": "Floppy and CD-ROM drives",
+                  "key": "fdd_01_type",
+                  "value": "35_2hd"
+                }
+              ]
+            }
+          ]
         }
       ],
       "note_keys": [
@@ -320,7 +351,7 @@
         {
           "section": "Floppy and CD-ROM drives",
           "values": {
-            "fdd_01_type": "35_2hd",
+            "fdd_01_type": "525_2hd",
             "fdd_02_type": "none"
           }
         }
