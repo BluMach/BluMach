@@ -9,7 +9,7 @@
     "summary_key": "product.olivetti-m290.summary",
     "history_key": "product.olivetti-m290.history",
     "warning_key": "product.olivetti-m290.warning",
-    "status": "research",
+    "status": "experimental",
     "period": "1988",
     "aliases": [],
     "tags": [
@@ -30,13 +30,14 @@
         "x86_286"
       ],
       "storage_interface": [
-        "floppy"
+        "floppy",
+        "st506"
       ]
     },
     "hardware": {
       "cpu": "Intel 80286 · 12 MHz",
       "coprocessor": "Intel 80287",
-      "memory": "1–2 MB · 14 MB",
+      "memory": "512 KB / 1 / 2 MB onboard; up to 14 MB with expansion cards",
       "chipset": "Olivetti EVA / ADAMO · 82C206",
       "video": "OEC (EGA) / OVC (VGA) / PGC",
       "floppy": "5.25″ · 1.2 MB / 3.5″ · 1.44 MB",
@@ -47,10 +48,14 @@
     },
     "firmware": {
       "known_sets": [
-        "PDPB 1.17 · 64 KiB",
-        "PEP3 1.25 · 64 KiB"
+        "PDPB 1.17 (06/23/88) · selected · 64 KiB",
+        "PEP3 1.25 (02/25/89) · legacy selector · 64 KiB; physical donor unverified"
       ],
-      "required": true
+      "required": true,
+      "required_files": [
+        "machines/m290/m290_pdpb_1.17.bin",
+        "video/pvga1a/BIOS.BIN"
+      ]
     },
     "technical": [
       {
@@ -146,9 +151,187 @@
             "label_key": "technical.label.implementation_lineage",
             "value_key": "product.olivetti-m290.technical.source",
             "url": "https://github.com/BluMach/BluMach/blob/88f74ba30693e14b0003c656fa3ac578c3d85eed/src/machine/m_at_286.c"
+          },
+          {
+            "label_key": "technical.label.manual",
+            "value_key": "product.olivetti-m290.technical.source_customer",
+            "url": "https://olivrea.de/software/"
+          },
+          {
+            "label_key": "technical.label.manual",
+            "value_key": "product.olivetti-m290.technical.source_setup",
+            "url": "https://www.ardent-tool.com/Olivetti/"
           }
         ]
       }
-    ]
+    ],
+    "platform_id": "olivetti-m290-platform",
+    "blumach_emulation": "improved",
+    "creation": {
+      "status": "experimental",
+      "directory_prefix": "olivetti-m290",
+      "facts": [
+        {
+          "label_key": "creation.label.cpu",
+          "value_key": "product.olivetti-m290.creation.cpu"
+        },
+        {
+          "label_key": "creation.label.firmware",
+          "value_key": "product.olivetti-m290.creation.firmware"
+        },
+        {
+          "label_key": "technical.label.video",
+          "value_key": "product.olivetti-m290.creation.video"
+        }
+      ],
+      "fields": [
+        {
+          "id": "memory",
+          "label_key": "creation.label.memory",
+          "default": "1024",
+          "choices": [
+            {
+              "id": "1024",
+              "label_key": "product.olivetti-m290.creation.memory.1024",
+              "status": "experimental",
+              "set": [
+                {
+                  "section": "Machine",
+                  "key": "mem_size",
+                  "value": 1024
+                }
+              ]
+            },
+            {
+              "id": "2048",
+              "label_key": "product.olivetti-m290.creation.memory.2048",
+              "status": "experimental",
+              "set": [
+                {
+                  "section": "Machine",
+                  "key": "mem_size",
+                  "value": 2048
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "storage",
+          "label_key": "creation.label.hard_disk",
+          "default": "none",
+          "choices": [
+            {
+              "id": "none",
+              "label_key": "product.olivetti-m290.creation.storage.none",
+              "status": "experimental",
+              "set": []
+            },
+            {
+              "id": "mfm-20",
+              "label_key": "product.olivetti-m290.creation.storage.mfm20",
+              "status": "experimental",
+              "set": [
+                {
+                  "section": "Storage controllers",
+                  "key": "hdc_1",
+                  "value": "st506_at"
+                },
+                {
+                  "section": "Hard disks",
+                  "key": "hdd_01_fn",
+                  "value": "olivetti-m290-mfm-20.img"
+                },
+                {
+                  "section": "Hard disks",
+                  "key": "hdd_01_parameters",
+                  "value": "17, 4, 612, 0, mfm"
+                },
+                {
+                  "section": "Hard disks",
+                  "key": "hdd_01_mfm_channel",
+                  "value": 0
+                }
+              ],
+              "generated_files": [
+                {
+                  "path": "olivetti-m290-mfm-20.img",
+                  "size": 21307392
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "note_keys": [
+        "product.olivetti-m290.creation.note"
+      ],
+      "configuration": [
+        {
+          "section": "General",
+          "values": {
+            "vid_renderer": "qt_software"
+          }
+        },
+        {
+          "section": "Machine",
+          "values": {
+            "bios": "v117",
+            "cpu_family": "286",
+            "cpu_speed": 12000000,
+            "cpu_multi": 1,
+            "cpu_use_dynarec": 0,
+            "fpu_type": "none",
+            "mem_size": 1024
+          }
+        },
+        {
+          "section": "Olivetti M290",
+          "values": {
+            "bios": "v117"
+          }
+        },
+        {
+          "section": "Video",
+          "values": {
+            "gfxcard": "pvga1a"
+          }
+        },
+        {
+          "section": "Paradise PVGA1A #1",
+          "values": {
+            "memory": 256
+          }
+        },
+        {
+          "section": "Input devices",
+          "values": {
+            "keyboard_type": "keyboard_at",
+            "mouse_type": "none"
+          }
+        },
+        {
+          "section": "Storage controllers",
+          "values": {
+            "fdc": "internal",
+            "hdc_1": "none"
+          }
+        },
+        {
+          "section": "Floppy and CD-ROM drives",
+          "values": {
+            "fdd_01_type": "35_2hd",
+            "fdd_02_type": "none"
+          }
+        }
+      ],
+      "generated_files": []
+    }
+  },
+  "platform_order": 226,
+  "platform": {
+    "id": "olivetti-m290-platform",
+    "emulator_machine_id": "m290",
+    "architecture": "80286"
   }
 }

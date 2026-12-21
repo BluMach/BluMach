@@ -701,13 +701,43 @@ machine_at_olivetti_m280_init(const machine_t *model)
 
 
 
+static const device_config_t olivetti_m290_config[] = {
+    {
+        .name = "bios", .description = "BIOS Version", .type = CONFIG_BIOS,
+        /* Existing profiles without a selection keep their original ROM path. */
+        .default_string = "v125",
+        .bios = {
+            {
+                .name = "PDPB 1.17 (06/23/88)", .internal_name = "v117",
+                .bios_type = BIOS_NORMAL, .files_no = 1, .size = 65536,
+                .files = { "roms/machines/m290/m290_pdpb_1.17.bin", "" }
+            },
+            {
+                .name = "PEP3 1.25 (02/25/89, legacy image)", .internal_name = "v125",
+                .bios_type = BIOS_NORMAL, .files_no = 1, .size = 65536,
+                .files = { "roms/machines/m290/m290_pep3_1.25.bin", "" }
+            },
+            { .files_no = 0 }
+        }
+    },
+    { .name = "", .description = "", .type = CONFIG_END }
+};
+
+const device_t olivetti_m290_device = {
+    .name = "Olivetti M290", .internal_name = "olivetti_m290",
+    .config = olivetti_m290_config
+};
+
 int
 machine_at_m290_init(const machine_t *model)
 {
     int ret;
 
-    ret = bios_load_linear("roms/machines/m290/m290_pep3_1.25.bin",
-                           0x000f0000, 65536, 0);
+    device_context(model->device);
+    const char *bios = device_get_config_bios("bios");
+    const char *fn = device_get_bios_file(model->device, bios, 0);
+    ret = bios_load_linear(fn, 0x000f0000, 65536, 0);
+    device_context_restore();
 
     if (bios_only || !ret)
         return ret;

@@ -636,6 +636,7 @@ extern int             machine_at_pc8_init(const machine_t *);
 #ifdef EMU_DEVICE_H
 extern const device_t  olivetti_m28_device;
 extern const device_t  olivetti_m280_device;
+extern const device_t  olivetti_m290_device;
 #endif
 extern int             machine_at_olivetti_m28_init(const machine_t *);
 extern int             machine_at_olivetti_m280_init(const machine_t *);

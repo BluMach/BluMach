@@ -58,6 +58,9 @@ static const uint32_t olivetti_m290sp_ram[] = { 1024, 3072, 5120, 9216, 17408, 0
 static const uint32_t olivetti_m380_ram[] = { 1024, 2048, 4096, 8192, 16384, 32768, 49152, 0 };
 /* Pocket Service Guide, vol. I, 35-1: 4 MB soldered + one 4/8/16 MB SIMM. */
 static const uint32_t olivetti_ba362_ram[] = { 4096, 8192, 12288, 20480, 0 };
+/* Tested UC081/UC090 onboard populations. The documented 512 KiB setup
+   currently halts during POST; MEM25-292 expansion is not modelled. */
+static const uint32_t olivetti_m290_ram[] = { 1024, 2048, 0 };
 extern const device_t t5200_device;
 
 const machine_filter_t machine_types[] = {
@@ -4403,7 +4406,7 @@ const machine_t machines[] = {
     },
     /* Has Olivetti KBC firmware. */
     {
-        .name              = "[ISA] Olivetti M290 (1984)",
+        .name              = "[EVA/ADAMO] Olivetti M290 (UC081/UC090)",
         .internal_name     = "m290",
         .type              = MACHINE_TYPE_286,
         .chipset           = MACHINE_CHIPSET_PROPRIETARY, /* Yes, it's M290 with 98/86 gate array, not M290-30 with VLSI TOPCAT chipset. */
@@ -4415,8 +4418,8 @@ const machine_t machines[] = {
         .cpu               = {
             .package     = CPU_PKG_286,
             .block       = CPU_BLOCK_NONE,
-            .min_bus     = 12500000,
-            .max_bus     = 12500000,
+            .min_bus     = 12000000,
+            .max_bus     = 12000000,
             .min_voltage = 0,
             .max_voltage = 0,
             .min_multi   = 0,
@@ -4425,9 +4428,10 @@ const machine_t machines[] = {
         .bus_flags = MACHINE_AT,
         .flags     = MACHINE_FLAGS_NONE,
         .ram       = {
-            .min  = 256,
+            .min  = 1024,
             .max  = 2048,
-            .step = 128
+            .step = 1024,
+            .valid = olivetti_m290_ram
         },
         .nvrmask                  = 127,
         .jumpered_ecp_dma         = 0,
@@ -4441,7 +4445,7 @@ const machine_t machines[] = {
         .kbc_p1                   = 0x000004f0,
         .gpio                     = 0xffffffff,
         .gpio_acpi                = 0xffffffff,
-        .device                   = NULL,
+        .device                   = &olivetti_m290_device,
         .kbd_device               = NULL,
         .fdc_device               = NULL,
         .vid_device               = NULL,
