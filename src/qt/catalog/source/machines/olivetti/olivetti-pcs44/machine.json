@@ -10,7 +10,9 @@
     "history_key": "product.olivetti-pcs44.history",
     "warning_key": "product.olivetti-pcs44.warning",
     "status": "experimental",
-    "aliases": [],
+    "aliases": [
+      "PCS44"
+    ],
     "tags": [
       "BA362",
       "i486SX",
@@ -54,6 +56,11 @@
       ],
       "required_files": [
         "machines/pcs44c/V032004G.25"
+      ]
+    },
+    "relationships": {
+      "distinct_from": [
+        "olivetti-pcs44-c"
       ]
     },
     "technical": [
@@ -100,12 +107,12 @@
         "evidence_key": "technical.evidence.traceable",
         "entries": [
           {
-            "label_key": "technical.label.source_notes",
+            "label_key": "technical.label.manual",
             "value_key": "product.olivetti-pcs44.guide",
             "url": "https://www.ardent-tool.com/Olivetti/Docs/service_guide/systems1.html"
           },
           {
-            "label_key": "technical.label.source_notes",
+            "label_key": "technical.label.market",
             "value_key": "product.olivetti-pcs44.press",
             "url": "https://archivio.unita.news/"
           },

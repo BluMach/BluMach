@@ -30,12 +30,13 @@
   "family.olivetti-pcs.table.status": "BluMach catalogue",
   "family.olivetti-pcs.status.validated": "Validated sheet and creation in this alpha",
   "family.olivetti-pcs.status.partial": "Partial sheet and creation in this alpha",
+  "family.olivetti-pcs.status.experimental": "Experimental sheet and creation in this alpha",
   "family.olivetti-pcs.status.reference": "Historical reference; no public sheet",
   "family.olivetti-pcs.period.unknown": "Date not established",
   "family.olivetti-pcs.table.pcs286s.memory": "1 MB standard; 2 or 4 MB with an upgrade.",
   "family.olivetti-pcs.table.pcs286s.storage": "1.44 MB floppy drive and a 40, 80 or 120 MB disk.",
   "family.olivetti-pcs.table.pcs286s.notes": "16 MHz version with a TI TACT82300 board and Olivetti OLIMCU16 ASIC.",
-  "family.olivetti-pcs.table.pcs44.memory": "—",
-  "family.olivetti-pcs.table.pcs44.storage": "—",
-  "family.olivetti-pcs.table.pcs44.notes": "Second series of 1992, for heavier work. No BluMach sheet."
+  "family.olivetti-pcs.table.pcs44.memory": "4 MB soldered; up to 20 MB with one SIMM.",
+  "family.olivetti-pcs.table.pcs44.storage": "1.44 MB floppy drive and IDE interface.",
+  "family.olivetti-pcs.table.pcs44.notes": "Second series of 1992, for heavier work. BA362 board shared with the M300-28; experimental profile."
 }

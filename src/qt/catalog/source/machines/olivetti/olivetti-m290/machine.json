@@ -153,12 +153,12 @@
             "url": "https://github.com/BluMach/BluMach/blob/88f74ba30693e14b0003c656fa3ac578c3d85eed/src/machine/m_at_286.c"
           },
           {
-            "label_key": "technical.label.manual",
+            "label_key": "technical.label.diagnostic_media",
             "value_key": "product.olivetti-m290.technical.source_customer",
             "url": "https://olivrea.de/software/"
           },
           {
-            "label_key": "technical.label.manual",
+            "label_key": "technical.label.setup",
             "value_key": "product.olivetti-m290.technical.source_setup",
             "url": "https://www.ardent-tool.com/Olivetti/"
           }

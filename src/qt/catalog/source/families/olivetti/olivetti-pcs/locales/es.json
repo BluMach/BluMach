@@ -30,12 +30,13 @@
   "family.olivetti-pcs.table.status": "Catálogo BluMach",
   "family.olivetti-pcs.status.validated": "Ficha y creación validadas en esta alpha",
   "family.olivetti-pcs.status.partial": "Ficha y creación parciales en esta alpha",
+  "family.olivetti-pcs.status.experimental": "Ficha y creación experimentales en esta alpha",
   "family.olivetti-pcs.status.reference": "Referencia histórica; sin ficha pública",
   "family.olivetti-pcs.period.unknown": "Fecha no establecida",
   "family.olivetti-pcs.table.pcs286s.memory": "1 MB de serie; 2 o 4 MB con ampliación.",
   "family.olivetti-pcs.table.pcs286s.storage": "Disquetera de 1,44 MB y disco de 40, 80 o 120 MB.",
   "family.olivetti-pcs.table.pcs286s.notes": "Versión de 16 MHz con placa TI TACT82300 y ASIC Olivetti OLIMCU16.",
-  "family.olivetti-pcs.table.pcs44.memory": "—",
-  "family.olivetti-pcs.table.pcs44.storage": "—",
-  "family.olivetti-pcs.table.pcs44.notes": "Segunda serie de 1992, para trabajos más pesados. Sin ficha en BluMach."
+  "family.olivetti-pcs.table.pcs44.memory": "4 MB soldados; hasta 20 MB con un SIMM.",
+  "family.olivetti-pcs.table.pcs44.storage": "Disquetera de 1,44 MB e interfaz IDE.",
+  "family.olivetti-pcs.table.pcs44.notes": "Segunda serie de 1992, para trabajos más pesados. Placa BA362, compartida con el M300-28; perfil experimental."
 }
