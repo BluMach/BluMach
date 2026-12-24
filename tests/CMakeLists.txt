@@ -107,6 +107,26 @@ blumach_add_host_contract(video-panel video_panel_test.c "${PROJECT_SOURCE_DIR}/
 blumach_add_host_contract(et6000-shadow et6000_shadow_test.c "${PROJECT_SOURCE_DIR}/src/chipset/et6000.c")
 blumach_add_host_contract(selected-firmware selected_firmware_test.c "${PROJECT_SOURCE_DIR}/src/device_bios.c")
 blumach_add_host_contract(toshiba-aform-slot toshiba_aform_slot_test.c)
+
+# Production floppy controller, track engine and raw image reader on a
+# generated disk. Only the test itself is held to -Werror.
+if(NOT MSVC)
+    set(fdc_scan_sources
+        "${PROJECT_SOURCE_DIR}/src/floppy/fdc.c"
+        "${PROJECT_SOURCE_DIR}/src/floppy/fdd.c"
+        "${PROJECT_SOURCE_DIR}/src/floppy/fdd_86f.c"
+        "${PROJECT_SOURCE_DIR}/src/floppy/fdd_img.c"
+        "${PROJECT_SOURCE_DIR}/src/utils/crc.c"
+        "${PROJECT_SOURCE_DIR}/src/utils/fifo.c")
+    set_source_files_properties(${fdc_scan_sources} PROPERTIES COMPILE_OPTIONS "-Wno-error")
+    blumach_add_host_contract(fdc-scan fdc_scan_test.c ${fdc_scan_sources})
+    # The production sources use GNU extensions.
+    set_target_properties(fdc-scan PROPERTIES C_EXTENSIONS ON)
+    target_include_directories(fdc-scan PRIVATE "${PROJECT_SOURCE_DIR}/src/floppy/lzf")
+    if(UNIX)
+        target_link_libraries(fdc-scan PRIVATE m)
+    endif()
+endif()
 blumach_add_host_contract(t5100-platform t5100_platform_test.c)
 target_sources(t5100-platform PRIVATE "${PROJECT_SOURCE_DIR}/src/video/video_panel.c")
 blumach_enable_dead_code_elimination(t5100-platform)
