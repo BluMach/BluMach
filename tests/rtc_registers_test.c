@@ -1,6 +1,8 @@
 /* BluMach modifications: rtzor, Project BluMach, 2026. */
-/* Register A of the production AT clock: MC146818A data sheet, register A.
- * DV2-DV0 and RS3-RS0 are read/write; only UIP is read-only. Timers, ports and
+/* Registers A and B of the production AT clock.
+ * Register A: DV2-DV0 and RS3-RS0 are read/write; only UIP is read-only.
+ * Register B: SET inhibits an update transfer already announced by UIP
+ * (Maxim DS12887 data sheet, register descriptions). Timers, ports and
  * the NVR file are bounded test doubles; no firmware is used.
  */
 #include <assert.h>
@@ -34,6 +36,7 @@ hard_disk_t     hdd[HDD_NUM];
 const machine_t machines[1] = { { .nvrmask = 127 } };
 
 static nvr_t      *clock_nvr;
+static pc_timer_t *update;
 static pc_timer_t *periodic;
 static uint8_t (*port_in)(uint16_t port, void *priv);
 static void (*port_out)(uint16_t port, uint8_t val, void *priv);
@@ -45,7 +48,10 @@ timer_add(pc_timer_t *timer, void (*callback)(void *priv), void *priv, int start
     memset(timer, 0, sizeof(*timer));
     timer->callback = callback;
     timer->priv     = priv;
-    periodic        = timer; /* The clock adds its periodic timer last. */
+    if (!update) /* The clock adds its update timer first. */
+        update = timer;
+    else
+        periodic = timer;
 }
 void timer_enable(pc_timer_t *timer) { timer->flags |= TIMER_ENABLED; }
 void timer_disable(pc_timer_t *timer) { timer->flags &= ~TIMER_ENABLED; }
@@ -108,10 +114,16 @@ read_a(void)
 }
 
 static void
+write_reg(uint8_t reg, uint8_t value)
+{
+    port_out(0x70, reg, clock_nvr);
+    port_out(0x71, value, clock_nvr);
+}
+
+static void
 write_a(uint8_t value)
 {
-    port_out(0x70, 0x0a, clock_nvr);
-    port_out(0x71, value, clock_nvr);
+    write_reg(0x0a, value);
 }
 
 int
@@ -153,6 +165,38 @@ main(void)
     write_a(0xa6);
     assert((clock_nvr->regs[0x0a] & 0x80) == 0);
 
-    printf("rtc register A: all transitions stored\n");
+    /* An update announced by UIP reaches the time registers... */
+    write_reg(0x0b, 0x02);
+    clock_nvr->regs[0x00] = 0x55;
+    clock_nvr->tick(clock_nvr);
+    assert(port_in(0x71, clock_nvr) == 0x02);
+    port_out(0x70, 0x0a, clock_nvr);
+    assert(port_in(0x71, clock_nvr) & 0x80);
+    update->callback(update->priv);
+    assert(clock_nvr->regs[0x00] == 0x00);
+    update->callback(update->priv);
+    assert(clock_nvr->regs[0x0c] & 0x10);
+    clock_nvr->regs[0x0c] = 0;
+
+    /* ...unless SET is written before the transfer. */
+    clock_nvr->tick(clock_nvr);
+    write_reg(0x0b, 0x82);
+    clock_nvr->regs[0x00] = 0x55;
+    port_out(0x70, 0x0a, clock_nvr);
+    assert(!(port_in(0x71, clock_nvr) & 0x80));
+    update->callback(update->priv);
+    if (clock_nvr->regs[0x00] != 0x55) {
+        fprintf(stderr, "SET did not inhibit the pending update\n");
+        return 1;
+    }
+    assert(!(clock_nvr->regs[0x0c] & 0x10));
+
+    /* Updates resume once SET is cleared. */
+    write_reg(0x0b, 0x02);
+    clock_nvr->tick(clock_nvr);
+    update->callback(update->priv);
+    assert(clock_nvr->regs[0x00] == 0x00);
+
+    printf("rtc registers A and B: all checks passed\n");
     return 0;
 }

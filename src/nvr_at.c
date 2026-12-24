@@ -468,6 +468,15 @@ timer_update(void *priv)
     if (local->ecount == (244ULL * TIMER_USEC)) {
         rtc_tick();
 
+        /*
+         * SET written to 1 after UIP went high inhibits the transfer, so it
+         * cannot overwrite the time the guest is setting (DS12887, SET bit).
+         */
+        if (nvr->regs[RTC_REGB] & REGB_SET) {
+            local->ecount = 0ULL;
+            return;
+        }
+
         /* Get the current time from the internal clock. */
         nvr_time_get(&tm);
 
