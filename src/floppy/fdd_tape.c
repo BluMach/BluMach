@@ -48,6 +48,7 @@
 #include <86box/fdd.h>
 #include <86box/fdd_tape.h>
 #include <86box/fdc.h>
+#include <86box/fdc_scan.h>
 #include <86box/tape_qic117.h>
 
 /*
@@ -1856,39 +1857,23 @@ tape_clock(UNUSED(void *priv))
             break;
 
         case TAPE_XFER_COMPARE: {
-            static int satisfying_bytes = 0;
+            static uint8_t scan_flags = 0;
             if (tape.xfer_pos == 0)
-                satisfying_bytes = 0;
+                scan_flags = 0;
 
-            data = fdc_getdata(tape_fdc, tape.xfer_pos == (tape.xfer_len - 1));
-            if ((data & DMA_OVER) || (data == -1))
-                data = 0;
+            if (!fdc_scan_data_ended(tape_fdc)) {
+                data = fdc_getdata(tape_fdc, tape.xfer_pos == (tape.xfer_len - 1));
+                if ((data & DMA_OVER) || (data == -1))
+                    data = 0;
 
-            const uint8_t received_byte = (uint8_t) (data & 0xff);
-            const uint8_t tape_byte     = tape.buffer[tape.xfer_pos];
-
-            switch (fdc_get_compare_condition(tape_fdc)) {
-                case 0: /* SCAN EQUAL */
-                    if ((received_byte == tape_byte) || (received_byte == 0xFF))
-                        satisfying_bytes++;
-                    break;
-                case 1: /* SCAN LOW OR EQUAL */
-                    if ((received_byte <= tape_byte) || (received_byte == 0xFF))
-                        satisfying_bytes++;
-                    break;
-                case 2: /* SCAN HIGH OR EQUAL */
-                    if ((received_byte >= tape_byte) || (received_byte == 0xFF))
-                        satisfying_bytes++;
-                    break;
-                default:
-                    break;
+                scan_flags = fdc_scan_compare(scan_flags, (uint8_t) (data & 0xff), tape.buffer[tape.xfer_pos]);
             }
 
             tape.xfer_pos++;
             if (tape.xfer_pos >= tape.xfer_len) {
                 tape.xfer_state = TAPE_XFER_IDLE;
                 tape_stop_clock();
-                fdc_sector_finishcompare(tape_fdc, satisfying_bytes >= tape.xfer_len);
+                fdc_sector_finishcompare(tape_fdc, fdc_scan_result(fdc_get_compare_condition(tape_fdc), scan_flags));
             }
             break;
         }

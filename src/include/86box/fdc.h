@@ -160,6 +160,7 @@ typedef struct fdc_t {
 
     int max_track;
     int satisfying_sectors;
+    int scan_result; /* FDC_SCAN_* result of the last sector compared. */
 
     int flags;
     int interrupt;
@@ -250,7 +251,8 @@ extern uint8_t     fdc_get_shadow(fdc_t *fdc);
 
 extern void fdc_finishcompare(fdc_t *fdc, int satisfying);
 extern void fdc_finishread(fdc_t *fdc);
-extern void fdc_sector_finishcompare(fdc_t *fdc, int satisfying);
+extern int  fdc_scan_data_ended(fdc_t *fdc);
+extern void fdc_sector_finishcompare(fdc_t *fdc, int result);
 extern void fdc_sector_finishread(fdc_t *fdc);
 extern void fdc_track_finishread(fdc_t *fdc, int condition);
 extern int  fdc_is_verify(fdc_t *fdc);
