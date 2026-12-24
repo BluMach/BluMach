@@ -616,7 +616,8 @@ nvr_reg_write(uint16_t reg, uint8_t val, void *priv)
             break;
 
         case RTC_REGA:
-            if ((val & nvr->regs[RTC_REGA]) & ~REGA_UIP) {
+            /* All bits but UIP are read/write (MC146818A, register A). */
+            if ((val ^ nvr->regs[RTC_REGA]) & ~REGA_UIP) {
                 nvr->regs[RTC_REGA] = (nvr->regs[RTC_REGA] & REGA_UIP) | (val & ~REGA_UIP);
                 timer_load_count(nvr);
             }
