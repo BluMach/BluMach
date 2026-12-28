@@ -11,6 +11,8 @@
 #ifndef QT_QT_OSD_HPP
 #define QT_QT_OSD_HPP
 
+#include <cstdint>
+
 class QImage;
 
 // Linker problem workarounds...
@@ -22,6 +24,8 @@ void qt_osd_vulkan_set_min_image(int min_image);
 void qt_osd_shutdown(void);
 
 bool qt_osd_is_visible(void);
+
+bool qt_osd_owns_scancode(uint32_t scancode);
 
 void qt_osd_toggle(void);
 

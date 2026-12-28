@@ -167,7 +167,7 @@ osd_raster_render(ImDrawData *draw_data, QImage &target, float scale)
     const int tw = target.width();
     const int th = target.height();
 
-    for (int n = 0; n < draw_data->CmdListsCount; n++) {
+    for (int n = 0; n < draw_data->CmdLists.Size; n++) {
         const ImDrawList *cmds  = draw_data->CmdLists[n];
         const ImDrawVert *verts = cmds->VtxBuffer.Data;
         const ImDrawIdx  *idx   = cmds->IdxBuffer.Data;

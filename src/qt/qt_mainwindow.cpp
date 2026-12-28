@@ -1446,6 +1446,19 @@ MainWindow::on_actionSend_F1_triggered()
 }
 
 void
+MainWindow::sendF12()
+{
+    if (keyboard_get_in_reset())
+        return;
+    keyboard_toggle_override();
+    keyboard_input(1, 0x58);
+    QThread::msleep(50);
+    if (!keyboard_get_in_reset())
+        keyboard_input(0, 0x58);
+    keyboard_toggle_override();
+}
+
+void
 MainWindow::on_actionSend_F2_triggered()
 {
     /* Like the existing Ctrl+Alt actions, bypass host capture requirements,
@@ -1549,7 +1562,8 @@ MainWindow::processKeyboardInput(bool down, uint32_t keycode)
 #    endif
 #endif
 
-    bool skip = main_window_blocked || (keycode < 0) || (kbd_req_capture && !mouse_capture) || qt_osd_is_visible();
+    bool skip = main_window_blocked || (keycode < 0) || (kbd_req_capture && !mouse_capture) || qt_osd_is_visible()
+        || qt_osd_owns_scancode(keycode);
 
     if (skip)
         return;
