@@ -242,7 +242,7 @@ OsdExplorer::Draw()
     ImGui::TableNextRow();
     ImGui::TableNextColumn();
     ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted("Filename");
+    ImGui::TextUnformatted(osd_core_tr("File name"));
     ImGui::TableNextColumn();
     ImGui::SetNextItemWidth(-FLT_MIN);
     if (focus_filename_input_ && focused_slot_ == FocusSlot::Filename) {
@@ -278,7 +278,7 @@ OsdExplorer::Draw()
     ImGui::TableNextRow();
     ImGui::TableNextColumn();
     ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted("Current path");
+    ImGui::TextUnformatted(osd_core_tr("Folder"));
     ImGui::TableNextColumn();
     ImGui::SetNextItemWidth(-FLT_MIN);
     if (focus_current_path_input_ && focused_slot_ == FocusSlot::CurrentPath) {
@@ -297,7 +297,7 @@ OsdExplorer::Draw()
             focus_show_all_files_ = false;
         }
 
-        bool changed = ImGui::Checkbox("Show all files", &show_all_files_);
+        bool changed = ImGui::Checkbox(osd_core_tr("Show all files"), &show_all_files_);
         if (!tab && ImGui::IsItemFocused())
             focused_slot_ = FocusSlot::ShowAllFiles;
 
@@ -349,7 +349,7 @@ OsdExplorer::Draw()
             }
 
             if (file_entries_.empty())
-                ImGui::TextDisabled("No files found.");
+                ImGui::TextDisabled("%s", osd_core_tr("No files found."));
             ImGui::EndChild();
 
             ImGui::SameLine();
@@ -384,7 +384,7 @@ OsdExplorer::Draw()
         }
 
         if (directory_entries_.empty())
-            ImGui::TextDisabled("No directories found.");
+            ImGui::TextDisabled("%s", osd_core_tr("No folders found."));
         ImGui::EndChild();
 
         if (!filename_input_active && enter) {
@@ -448,7 +448,7 @@ OsdExplorer::Draw()
         }
 
         if (visible_entries_.empty())
-            ImGui::TextDisabled("No entries found.");
+            ImGui::TextDisabled("%s", osd_core_tr("No entries found."));
         ImGui::EndChild();
     }
 
@@ -486,7 +486,7 @@ OsdExplorer::Draw()
     ImGui::SameLine();
     if (focused_slot_ == FocusSlot::Cancel)
         ImGui::SetKeyboardFocusHere();
-    if (ImGui::Button("Cancel")) {
+    if (ImGui::Button(osd_core_tr("Cancel"))) {
         focused_slot_ = FocusSlot::Cancel;
         result.type = OsdExplorerResultType::Cancelled;
         is_open_    = false;

@@ -16,9 +16,14 @@ typedef struct osd_host_t {
     void (*toggle_fullscreen)(void);
     void (*request_exit)(void);
     void (*send_f12)(void);
+    const char *(*translate)(const char *text);
+    const char *(*ui_font)(void); /* TTF path, or nullptr for the bundled font */
 } osd_host_t;
 
 void osd_core_set_host(const osd_host_t *host);
+
+/* Translate an OSD string through the host, if it can. */
+const char *osd_core_tr(const char *text);
 
 float osd_core_scaled(float value);
 
@@ -27,11 +32,11 @@ float osd_core_layout_scale_for_output(int output_w, int output_h);
 /* Shared OSD layout scale. Frontends may supply a backend-specific hint. */
 void osd_core_set_layout_scale(float scale);
 
-/* Shared bitmap font setup for crisp integer OSD scaling. */
+/* Shared font setup for crisp integer OSD scaling. */
 int  osd_core_default_font_size(void);
 void osd_core_rebuild_default_font(int pixel_size);
 
-/* Apply the retro/CRT style to the current ImGui context. */
+/* Apply the OSD style to the current ImGui context. */
 void osd_core_setup_style(void);
 
 /* Machine/window title shown at the top of the main menu. */
