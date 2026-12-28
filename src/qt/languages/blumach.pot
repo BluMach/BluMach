@@ -3519,26 +3519,14 @@ msgstr ""
 msgid "Select File"
 msgstr ""
 
-msgid "Load"
-msgstr ""
-
-msgid "Mount"
-msgstr ""
-
-msgid "File name"
-msgstr ""
-
-msgid "Folder"
-msgstr ""
-
-msgid "Show all files"
-msgstr ""
-
-msgid "No files found."
-msgstr ""
-
-msgid "No folders found."
-msgstr ""
-
 msgid "No entries found."
+msgstr ""
+
+msgid "Computer"
+msgstr ""
+
+msgid "Mount this folder"
+msgstr ""
+
+msgid "Enter: choose   Left: up   Tab: all files   Esc: back"
 msgstr ""

@@ -42,6 +42,8 @@ extern "C"
 #include <86box/mo.h>
 #include <86box/cartridge.h>
 #include <86box/rom.h>
+#include <86box/ini.h>
+#include <86box/config.h>
 }
 #include <86box/plat.h>
 #include <86box/ui.h>
@@ -516,23 +518,62 @@ view_title(OsdView v)
     }
 }
 
+/* Configuration key holding the last image picked for each kind of media. */
 static const char *
-view_accept_label(OsdView v)
+memory_key(OsdView v)
 {
-    return tr_osd((v == VIEW_CD_FOLDER) ? "Mount" : "Load");
+    switch (v) {
+        case VIEW_FILE_CD:    return "last_cd";
+        case VIEW_FILE_RDISK: return "last_removable";
+        case VIEW_FILE_CART:  return "last_cartridge";
+        case VIEW_FILE_MO:    return "last_mo";
+        case VIEW_CD_FOLDER:  return "last_cd_folder";
+        default:              return "last_floppy";
+    }
+}
+
+static const char *
+mounted_path(OsdView v)
+{
+    switch (v) {
+        case VIEW_FILE_FLOPPY:   return floppyfns[0];
+        case VIEW_FILE_FLOPPY_B: return floppyfns[1];
+        case VIEW_FILE_CD:       return cdrom[0].image_path;
+        case VIEW_FILE_RDISK:    return rdisk_drives[0].image_path;
+        case VIEW_FILE_CART:     return cart_fns[0];
+        case VIEW_FILE_MO:       return mo_drives[0].image_path;
+        default:                 return "";
+    }
 }
 
 static void
 open_browser(OsdView view)
 {
+    static char section[] = "OSD";
+    static char initial[OSD_PATH_CAPACITY];
+
+    const char *path = mounted_path(view);
+    if (!path[0])
+        path = config_get_string(section, (char *) memory_key(view), (char *) "");
+    if (!strncmp(path, "wp://", 5))
+        path += 5;
+    snprintf(initial, sizeof(initial), "%s", path);
+
     explorer_config.title           = view_title(view);
-    explorer_config.accept_label    = view_accept_label(view);
     explorer_config.mode            = (view == VIEW_CD_FOLDER) ? OsdExplorerMode::Directory : OsdExplorerMode::File;
     explorer_config.extension_globs = exts_for_view(view);
-    explorer_config.initial_path    = nullptr;
+    explorer_config.initial_path    = initial;
 
     explorer.Open(explorer_config);
     current_view = view;
+}
+
+static void
+remember_path(const char *path)
+{
+    static char section[] = "OSD";
+    config_set_string(section, (char *) memory_key(current_view), (char *) path);
+    config_save();
 }
 
 static void run_action(OsdAction action, OsdView view, bool *close_osd)
@@ -573,6 +614,23 @@ static void run_action(OsdAction action, OsdView view, bool *close_osd)
 /* ------------------------------------------------------------------ */
 /*  Draw: Side panel                                                   */
 /* ------------------------------------------------------------------ */
+/* Window shared by the main menu and the file list. */
+static void begin_panel(void)
+{
+    const ImGuiIO &io = ImGui::GetIO();
+    panel_progress    = std::min(1.0f, panel_progress + io.DeltaTime / 0.15f);
+    const float eased = 1.0f - (1.0f - panel_progress) * (1.0f - panel_progress);
+    const float width = std::min(osd_core_scaled(300.0f), io.DisplaySize.x);
+
+    ImGui::GetBackgroundDrawList()->AddRectFilled(ImVec2(0.0f, 0.0f), io.DisplaySize,
+                                                  IM_COL32(0, 0, 0, (int) (110.0f * eased)));
+    ImGui::SetNextWindowPos(ImVec2(-width * (1.0f - eased), 0.0f), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(width, io.DisplaySize.y), ImGuiCond_Always);
+    ImGui::Begin("##blumach_panel", nullptr,
+                 ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
+                 ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoNav);
+}
+
 static bool draw_menu(void)
 {
     const std::vector<MenuRow> rows  = build_rows();
@@ -603,17 +661,7 @@ static bool draw_menu(void)
         run_action(rows[menu_sel].eject, VIEW_MENU, &close_osd);
 
     const ImGuiIO &io = ImGui::GetIO();
-    panel_progress    = std::min(1.0f, panel_progress + io.DeltaTime / 0.15f);
-    const float eased = 1.0f - (1.0f - panel_progress) * (1.0f - panel_progress);
-    const float width = std::min(osd_core_scaled(300.0f), io.DisplaySize.x);
-
-    ImGui::GetBackgroundDrawList()->AddRectFilled(ImVec2(0.0f, 0.0f), io.DisplaySize,
-                                                  IM_COL32(0, 0, 0, (int) (110.0f * eased)));
-    ImGui::SetNextWindowPos(ImVec2(-width * (1.0f - eased), 0.0f), ImGuiCond_Always);
-    ImGui::SetNextWindowSize(ImVec2(width, io.DisplaySize.y), ImGuiCond_Always);
-    ImGui::Begin("##blumach_panel", nullptr,
-                 ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
-                 ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoNav);
+    begin_panel();
 
     /* Machine names start with the CPU family in brackets. */
     const char *name = machines[machine].name;
@@ -778,12 +826,15 @@ static bool draw_log(void)
 /* ------------------------------------------------------------------ */
 static bool draw_browser(void)
 {
-    OsdExplorerResult result = explorer.Draw();
+    begin_panel();
+    const OsdExplorerResult result = explorer.Draw();
+    ImGui::End();
+
     if (result.type == OsdExplorerResultType::Accepted) {
         mount_path(result.path.data());
+        remember_path(result.path.data());
         show_main_menu();
-    } else if (result.type == OsdExplorerResultType::Cancelled)
-        show_main_menu();
+    }
 
     return true;
 }

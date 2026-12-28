@@ -3614,26 +3614,14 @@ msgstr "Montar carpeta como CD-ROM"
 msgid "Select File"
 msgstr "Elegir fichero"
 
-msgid "Load"
-msgstr "Cargar"
-
-msgid "Mount"
-msgstr "Montar"
-
-msgid "File name"
-msgstr "Fichero"
-
-msgid "Folder"
-msgstr "Carpeta"
-
-msgid "Show all files"
-msgstr "Mostrar todos los ficheros"
-
-msgid "No files found."
-msgstr "No hay ficheros."
-
-msgid "No folders found."
-msgstr "No hay carpetas."
-
 msgid "No entries found."
 msgstr "No hay nada que mostrar."
+
+msgid "Computer"
+msgstr "Equipo"
+
+msgid "Mount this folder"
+msgstr "Montar esta carpeta"
+
+msgid "Enter: choose   Left: up   Tab: all files   Esc: back"
+msgstr "Intro: elegir   ←: subir   Tab: todos   Esc: volver"
