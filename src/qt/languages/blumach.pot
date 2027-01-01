@@ -3548,3 +3548,6 @@ msgstr ""
 
 msgid "FOLDER"
 msgstr ""
+
+msgid "Screen look"
+msgstr ""

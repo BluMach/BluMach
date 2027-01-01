@@ -3643,3 +3643,6 @@ msgstr "Varias fichas del catálogo comparten esta placa:"
 
 msgid "FOLDER"
 msgstr "CARPETA"
+
+msgid "Screen look"
+msgstr "Aspecto de pantalla"

@@ -131,6 +131,7 @@ void qt_set_sequence_auto_mnemonic(bool b);
 #include "qt_osd.hpp"
 #include "qt_blumach_theme.hpp"
 #include "qt_blumach_sheet.hpp"
+#include "qt_blumach_screenlook.hpp"
 
 #include <QToolButton>
 
@@ -427,8 +428,13 @@ MainWindow::MainWindow(QWidget *parent)
         }
     }
 
-    sheetAction = new QAction(BluMachTheme::icon(BluMachTheme::Glyph::Sheet), tr("Machine sheet"), this);
-    sheetAction->setCheckable(true);
+    auto *lookAction = new QAction(tr("Screen look"), this);
+    lookAction->setCheckable(true);
+    lookAction->setChecked(BluMachScreenLook::enabled());
+    ui->menuView->addAction(lookAction);
+    connect(lookAction, &QAction::toggled, this, [](bool checked) { BluMachScreenLook::setEnabled(checked); });
+
+    sheetAction = new QAction(BluMachTheme::icon(BluMachTheme::Glyph::Sheet), tr("Machine sheet"), this);    sheetAction->setCheckable(true);
     sheetAction->setIconVisibleInMenu(false);
     ui->menuView->addAction(sheetAction);
     ui->toolBar->addSeparator();
