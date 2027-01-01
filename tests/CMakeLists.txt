@@ -107,6 +107,13 @@ blumach_add_host_contract(video-panel video_panel_test.c "${PROJECT_SOURCE_DIR}/
 blumach_add_host_contract(et6000-shadow et6000_shadow_test.c "${PROJECT_SOURCE_DIR}/src/chipset/et6000.c")
 blumach_add_host_contract(selected-firmware selected_firmware_test.c "${PROJECT_SOURCE_DIR}/src/device_bios.c")
 blumach_add_host_contract(toshiba-aform-slot toshiba_aform_slot_test.c)
+
+# Production AT clock. Only the test itself is held to -Werror.
+if(NOT MSVC)
+    set_source_files_properties("${PROJECT_SOURCE_DIR}/src/nvr_at.c" PROPERTIES COMPILE_OPTIONS "-Wno-error")
+    blumach_add_host_contract(rtc-registers rtc_registers_test.c "${PROJECT_SOURCE_DIR}/src/nvr_at.c")
+    set_target_properties(rtc-registers PROPERTIES C_EXTENSIONS ON)
+endif()
 blumach_add_host_contract(t5100-platform t5100_platform_test.c)
 target_sources(t5100-platform PRIVATE "${PROJECT_SOURCE_DIR}/src/video/video_panel.c")
 blumach_enable_dead_code_elimination(t5100-platform)

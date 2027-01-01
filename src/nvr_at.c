@@ -468,6 +468,15 @@ timer_update(void *priv)
     if (local->ecount == (244ULL * TIMER_USEC)) {
         rtc_tick();
 
+        /*
+         * SET written to 1 after UIP went high inhibits the transfer, so it
+         * cannot overwrite the time the guest is setting (DS12887, SET bit).
+         */
+        if (nvr->regs[RTC_REGB] & REGB_SET) {
+            local->ecount = 0ULL;
+            return;
+        }
+
         /* Get the current time from the internal clock. */
         nvr_time_get(&tm);
 
@@ -616,7 +625,8 @@ nvr_reg_write(uint16_t reg, uint8_t val, void *priv)
             break;
 
         case RTC_REGA:
-            if ((val & nvr->regs[RTC_REGA]) & ~REGA_UIP) {
+            /* All bits but UIP are read/write (MC146818A, register A). */
+            if ((val ^ nvr->regs[RTC_REGA]) & ~REGA_UIP) {
                 nvr->regs[RTC_REGA] = (nvr->regs[RTC_REGA] & REGA_UIP) | (val & ~REGA_UIP);
                 timer_load_count(nvr);
             }
