@@ -8,6 +8,8 @@
 
 #include "qt_blumach_theme.hpp"
 
+#include <QDir>
+#include <QFileInfo>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPixmap>
@@ -29,6 +31,7 @@ const char *const kEdge     = "#3a566a";
 const char *const kConcrete = "#e6e2db";
 const char *const kMuted    = "#9fb1c1";
 const char *const kFaint    = "#5f7283";
+const char *const kInk      = "#1c252c";
 
 using BluMachTheme::Glyph;
 
@@ -176,6 +179,33 @@ draw(Glyph glyph, int size, const QColor &color)
     return pixmap;
 }
 
+/* Style sheets take marks only as image files, so the tick and the submenu
+ * arrow are painted once into the temporary folder. */
+QString
+markFile(bool arrow, const char *color)
+{
+    const QString folder = QDir::tempPath() + QStringLiteral("/blumach-theme");
+    const QString file   = QStringLiteral("%1/%2-%3.png")
+                               .arg(folder, arrow ? QStringLiteral("arrow") : QStringLiteral("tick"),
+                                    QString::fromLatin1(color + 1));
+    if (!QFileInfo::exists(file)) {
+        QDir().mkpath(folder);
+        QPixmap pixmap(48, 48);
+        pixmap.fill(Qt::transparent);
+        QPainter painter(&pixmap);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.scale(4, 4);
+        painter.setPen(QPen(QColor(color), 1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        if (arrow)
+            painter.drawPolyline(QPolygonF({ QPointF(4.5, 2.5), QPointF(8, 6), QPointF(4.5, 9.5) }));
+        else
+            painter.drawPolyline(QPolygonF({ QPointF(2.5, 6.2), QPointF(5, 8.8), QPointF(9.5, 3.5) }));
+        painter.end();
+        pixmap.save(file);
+    }
+    return file;
+}
+
 QPixmap
 drawLock(const QString &legend, bool lit, int size)
 {
@@ -231,7 +261,26 @@ BluMachTheme::menuBarStyle()
                "QMenuBar::item { background: transparent; padding: 6px 10px; }"
                "QMenuBar::item:selected, QMenuBar::item:pressed { background: %2; }"
                "QMenuBar::item:disabled { color: %5; }")
-        .arg(kNight, kRaised, kLine, kConcrete, kFaint);
+               .arg(kNight, kRaised, kLine, kConcrete, kFaint)
+        + menuStyle();
+}
+
+QString
+BluMachTheme::menuStyle()
+{
+    return QStringLiteral(
+               "QMenu { background: %1; color: %3; border: 1px solid %2; padding: 4px; }"
+               "QMenu::item { background: transparent; padding: 5px 26px 5px 26px; border-radius: 3px; }"
+               "QMenu::item:selected { background: %3; color: %5; }"
+               "QMenu::item:disabled { color: %4; background: transparent; }"
+               "QMenu::separator { height: 1px; background: %2; margin: 4px 8px; }"
+               "QMenu::indicator { width: 12px; height: 12px; left: 8px; }"
+               "QMenu::indicator:checked { image: url(%6); }"
+               "QMenu::indicator:checked:selected { image: url(%7); }"
+               "QMenu::right-arrow { width: 12px; height: 12px; margin-right: 6px; image: url(%8); }"
+               "QMenu::right-arrow:selected { image: url(%9); }")
+        .arg(kPanel, kLine, kConcrete, kFaint, kInk, markFile(false, kConcrete), markFile(false, kInk),
+             markFile(true, kConcrete), markFile(true, kInk));
 }
 
 QString
@@ -284,6 +333,28 @@ BluMachTheme::sheetStyle()
                "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }"
                "QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }")
         .arg(kPanel, kLine, kConcrete, kMuted, kEdge);
+}
+
+QString
+BluMachTheme::toolWindowStyle()
+{
+    return sheetStyle()
+        + QStringLiteral(
+              "QLabel[heading=\"true\"] { font-weight: 700; }"
+              "QLabel:disabled, QCheckBox:disabled { color: %5; }"
+              "QCheckBox { color: %3; background: transparent; spacing: 8px; }"
+              "QCheckBox::indicator { width: 14px; height: 14px; border: 1px solid %4; border-radius: 3px; background: %1; }"
+              "QCheckBox::indicator:checked { background: %3; border-color: %3; image: url(%6); }"
+              "QCheckBox::indicator:disabled { border-color: %2; }"
+              "QSlider::groove:horizontal { height: 4px; background: %2; border-radius: 2px; }"
+              "QSlider::sub-page:horizontal { background: %7; border-radius: 2px; }"
+              "QSlider::handle:horizontal { width: 14px; margin: -5px 0; border-radius: 7px; background: %3; }"
+              "QSlider::sub-page:horizontal:disabled, QSlider::handle:horizontal:disabled { background: %5; }"
+              "QPushButton { background: %8; color: %3; border: 1px solid %4; border-radius: 4px; padding: 5px 14px; }"
+              "QPushButton:hover { background: %4; }"
+              "QPushButton:pressed { background: %2; }"
+              "QPushButton:disabled { color: %5; border-color: %2; }")
+              .arg(kNight, kLine, kConcrete, kEdge, kFaint, markFile(false, kInk), kMuted, kRaised);
 }
 
 QString

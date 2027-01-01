@@ -4,6 +4,7 @@
  */
 #include "qt_panelcontrols.hpp"
 #include "qt_blumach_catalog.hpp"
+#include "qt_blumach_theme.hpp"
 #include <86box/video_panel.h>
 #include <QFormLayout>
 #include <QSlider>
@@ -19,6 +20,8 @@ PanelControls::PanelControls(QWidget *parent) : QDialog(parent, Qt::Tool), form(
     setObjectName("blumachPanelControls");
     setProperty("blumachPanelControls", true);
     setMinimumWidth(360);
+    setStyleSheet(BluMachTheme::toolWindowStyle());
+    BluMachTheme::applyWindowFrame(this);
     setModal(false);
     catalog.load();
     refresh();
@@ -62,6 +65,7 @@ void PanelControls::refresh()
         const bool active = d & VIDEO_PANEL_ACTIVE;
         auto *title = new QLabel(text((d >> VIDEO_PANEL_KIND_SHIFT) == VIDEO_PANEL_LCD ? "panel.lcd" : "panel.plasma"));
         title->setObjectName(QString("panelTitle%1").arg(m));
+        title->setProperty("heading", true);
         form->addRow(title);
         for (const auto control : { VIDEO_PANEL_CONTRAST, VIDEO_PANEL_BRIGHTNESS }) {
             if (!(d & control)) continue;

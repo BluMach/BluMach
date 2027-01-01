@@ -53,9 +53,15 @@ QString menuBarStyle();
 QString toolBarStyle();
 QString statusBarStyle();
 
+/* Drop-down and context menus of the machine window. */
+QString menuStyle();
+
 /* Widget and rich text styles of the machine sheet. */
 QString sheetStyle();
 QString sheetDocumentStyle();
+
+/* Small tool windows that float beside the machine window. */
+QString toolWindowStyle();
 
 /* Match the native title bar to the frame where the platform allows it. */
 void applyWindowFrame(QWidget *window);
