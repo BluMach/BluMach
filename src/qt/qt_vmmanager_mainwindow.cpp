@@ -324,6 +324,7 @@ VMManagerMainWindow::
     }
 
     updateActiveSection();
+    shellReady = true;
     updateShellAppearance();
     updateResponsiveLayout();
 }
@@ -406,8 +407,8 @@ VMManagerMainWindow::updateShellAppearance()
     const QColor highlightColor = shellPalette.color(QPalette::Highlight);
     // Keep the BluMach brand action recognisable even on Windows themes whose
     // Link and Highlight roles are neutral grey or white.
-    const QColor accentColor = dark ? QColor(QStringLiteral("#2388df"))
-                                    : QColor(QStringLiteral("#0b70c9"));
+    const QColor accentColor = dark ? QColor(QStringLiteral("#557a9f"))
+                                    : QColor(QStringLiteral("#315b7e"));
     const QColor accentTextColor(Qt::white);
     const QColor accentHoverColor = blendShellColor(accentColor, accentTextColor, dark ? 0.13 : 0.09);
     const QColor borderColor = blendShellColor(windowColor, textColor, dark ? 0.28 : 0.16);
@@ -444,8 +445,8 @@ VMManagerMainWindow::updateShellAppearance()
         "QToolButton:pressed:!disabled { background: %4; }"
         "QToolButton:focus { border-color: %5; }"
         "QToolButton:disabled { color: %6; }"
-        "QToolButton#blumachPrimaryMachineAction:!disabled { color: %7; background: %5; font-weight: 600; }"
-        "QToolButton#blumachPrimaryMachineAction:hover:!disabled { background: %8; }"
+        "QToolButton#blumachPrimaryMachineAction:!disabled { color: %7; background: #b14a3a; font-weight: 600; }"
+        "QToolButton#blumachPrimaryMachineAction:hover:!disabled { background: #c25a49; border-color: %8; }"
         "QToolButton#blumachMoreMachineActions { padding-left: 11px; padding-right: 11px; }")
         .arg(borderColor.name(), textColor.name(), hoverColor.name(), selectedColor.name(),
              accentColor.name(), mutedColor.name(), accentTextColor.name(), accentHoverColor.name()));
@@ -572,7 +573,8 @@ VMManagerMainWindow::updateDarkMode()
 void
 VMManagerMainWindow::changeEvent(QEvent *event)
 {
-    if (event->type() == QEvent::PaletteChange) {
+    /* A palette can change while the window is still being built. */
+    if (event->type() == QEvent::PaletteChange && shellReady) {
         updateShellAppearance();
         collection->updateAppearance();
     }

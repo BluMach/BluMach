@@ -48,6 +48,8 @@ signals:
 #endif
 
 private:
+    /* First member: the palette can change while the others are still being built. */
+    bool                     shellReady = false;
     Ui::VMManagerMainWindow *ui;
 
     VMManagerMain           *vmm;

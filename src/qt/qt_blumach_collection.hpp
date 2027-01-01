@@ -60,6 +60,10 @@ private:
     enum ItemType { ManufacturerItem = 1, FamilyItem, ProductItem, VariantGroupItem };
 
     void rebuildTree();
+    void fillPlate(const QVector<QPair<QString, QString>> &cells);
+    void arrangePlate();
+    void showHome();
+    void populateHome();
     void rebuildFacetFilters();
     void rebuildFilterLayout();
     void updateAdvancedFiltersButton();
@@ -107,6 +111,9 @@ private:
     QLabel         *m_statusBadge = nullptr;
     QLabel         *m_architectureBadge = nullptr;
     QGridLayout    *m_badgeLayout = nullptr;
+    QFrame         *m_plate       = nullptr; /* rating plate: the key facts of the product */
+    QGridLayout    *m_plateLayout = nullptr;
+    int             m_plateColumns = 0;
     QFrame         *m_warningFrame = nullptr;
     QLabel         *m_warningLabel = nullptr;
     QWidget        *m_machineIllustration = nullptr;
@@ -130,6 +137,7 @@ private:
     bool            m_rebuildingTree = false;
     bool            m_filterRevealActive = false;
     bool            m_compactLayout = false;
+    bool            m_showHome      = false; /* the cover, instead of a sheet */
     bool            m_narrowLayout = false;
 };
 

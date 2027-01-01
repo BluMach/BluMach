@@ -3646,3 +3646,36 @@ msgstr "CARPETA"
 
 msgid "Screen look"
 msgstr "Aspecto de pantalla"
+
+msgid "Year"
+msgstr "Año"
+
+msgid "Status"
+msgstr "Estado"
+
+msgid "%1 computers documented"
+msgstr "%1 ordenadores documentados"
+
+msgid "Cover"
+msgstr "Portada"
+
+msgid "Ready to create"
+msgstr "Listos para crear"
+
+msgid "With a picture"
+msgstr "Con imagen"
+
+msgid "Manufacturers"
+msgstr "Fabricantes"
+
+msgid "Years"
+msgstr "Años"
+
+msgid "Year by year"
+msgstr "Año a año"
+
+msgid "Used lately"
+msgstr "Usados hace poco"
+
+msgid "Open the collection on this cover"
+msgstr "Abrir la colección en esta portada"

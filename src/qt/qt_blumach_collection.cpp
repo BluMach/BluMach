@@ -12,6 +12,7 @@
 #include "qt_vmmanager_config.hpp"
 
 #include <QAbstractItemView>
+#include <QCheckBox>
 #include <QApplication>
 #include <QCoreApplication>
 #include <QComboBox>
@@ -30,9 +31,12 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QPixmap>
+#include <QPushButton>
+#include <QRegularExpression>
 #include <QResizeEvent>
 #include <QScrollArea>
 #include <QScrollBar>
+#include <QSettings>
 #include <QSignalBlocker>
 #include <QShortcut>
 #include <QSplitter>
@@ -51,7 +55,17 @@
 #include <QVBoxLayout>
 
 #include <functional>
+#include <map>
 #include <QUrl>
+#include <QDir>
+#include <QSet>
+
+#include <algorithm>
+
+extern "C" {
+#include <86box/86box.h>
+#include <86box/plat.h>
+}
 
 namespace {
 constexpr auto IdRole           = Qt::UserRole;
@@ -463,6 +477,88 @@ private:
     QVector<int> minimumWidths;
 };
 
+int firstYear(const QString &period)
+{
+    static const QRegularExpression year(QStringLiteral("(1[89]|20)\\d\\d"));
+    const auto match = year.match(period);
+    return match.hasMatch() ? match.captured(0).toInt() : 0;
+}
+
+/* Products per year of introduction; the part that can be created is drawn in the accent colour. */
+class YearHistogram final : public QWidget {
+public:
+    struct Year {
+        int total   = 0;
+        int created = 0;
+    };
+
+    YearHistogram(const std::map<int, Year> &years, QWidget *parent)
+        : QWidget(parent)
+        , m_years(years)
+    {
+        setMinimumHeight(132);
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        setMouseTracking(true);
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        if (m_years.empty())
+            return;
+        QPainter     painter(this);
+        const int    first = m_years.begin()->first;
+        const int    last  = m_years.rbegin()->first;
+        const int    count = last - first + 1;
+        const int    base  = height() - fontMetrics().height() - 6;
+        const qreal  step  = width() / static_cast<qreal>(count);
+        const QColor text  = palette().color(QPalette::Text);
+        int          peak  = 1;
+        for (const auto &entry : m_years)
+            peak = qMax(peak, entry.second.total);
+
+        QColor rest = text;
+        rest.setAlphaF(0.22);
+        QColor rule = text;
+        rule.setAlphaF(0.14);
+        for (int index = 0; index < count; index++) {
+            const QRectF slot(index * step + 1, 0, qMax<qreal>(1.0, step - 2), base);
+            const auto   found = m_years.find(first + index);
+            if (found == m_years.end()) {
+                painter.fillRect(QRectF(slot.left(), base - 1, slot.width(), 1), rule);
+                continue;
+            }
+            const qreal total   = qMax<qreal>(2.0, (base - 4) * found->second.total / static_cast<qreal>(peak));
+            const qreal created = (base - 4) * found->second.created / static_cast<qreal>(peak);
+            painter.fillRect(QRectF(slot.left(), base - total, slot.width(), total), rest);
+            painter.fillRect(QRectF(slot.left(), base - created, slot.width(), created),
+                             palette().color(QPalette::Highlight));
+        }
+
+        QColor muted = text;
+        muted.setAlphaF(0.62);
+        painter.setPen(muted);
+        const QRect labels(0, base + 4, width(), fontMetrics().height());
+        painter.drawText(labels, Qt::AlignLeft | Qt::AlignVCenter, QString::number(first));
+        painter.drawText(labels, Qt::AlignRight | Qt::AlignVCenter, QString::number(last));
+    }
+
+    void mouseMoveEvent(QMouseEvent *event) override
+    {
+        if (m_years.empty())
+            return;
+        const int first = m_years.begin()->first;
+        const int count = m_years.rbegin()->first - first + 1;
+        const int year  = first + qBound(0, static_cast<int>(event->position().x() * count / qMax(1, width())), count - 1);
+        const auto found = m_years.find(year);
+        setToolTip(found == m_years.end() ? QString::number(year)
+                                          : QStringLiteral("%1: %2").arg(year).arg(found->second.total));
+    }
+
+private:
+    std::map<int, Year> m_years;
+};
+
 QLabel *makeSectionHeading(const QString &text, QWidget *parent)
 {
     auto *label = new QLabel(text, parent);
@@ -580,6 +676,13 @@ BluMachCollectionWidget::BluMachCollectionWidget(QWidget *parent)
     }
     m_badgeLayout->setColumnStretch(2, 1);
     productText->addLayout(m_badgeLayout);
+    m_plate = new QFrame(detailPanel);
+    m_plate->setObjectName(QStringLiteral("blumachPlate"));
+    m_plate->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Maximum);
+    m_plateLayout = new QGridLayout(m_plate);
+    m_plateLayout->setContentsMargins(1, 1, 1, 1);
+    m_plateLayout->setSpacing(0);
+    productText->addWidget(m_plate, 0, Qt::AlignLeft);
     productText->addStretch(1);
     productHeader->addLayout(productText, 1);
     m_machineIllustration = new MachineIllustration(detailPanel);
@@ -644,7 +747,13 @@ BluMachCollectionWidget::BluMachCollectionWidget(QWidget *parent)
     connect(&m_uiStateSaveTimer, &QTimer::timeout, this, &BluMachCollectionWidget::writeUiState);
     connect(qApp, &QCoreApplication::aboutToQuit, this, &BluMachCollectionWidget::finishSavingUiState);
     connect(m_tree, &QTreeWidget::currentItemChanged, this,
-            [this](QTreeWidgetItem *current) { updateDetails(current); });
+            [this](QTreeWidgetItem *current) {
+                if (current)
+                    m_showHome = false;
+                updateDetails(current);
+            });
+    m_heading->setTextInteractionFlags(Qt::LinksAccessibleByMouse | Qt::LinksAccessibleByKeyboard);
+    connect(m_heading, &QLabel::linkActivated, this, [this] { showHome(); });
     connect(m_search, &QLineEdit::textChanged, this, [this] { applyFilter(); });
     connect(m_search, &QLineEdit::returnPressed, this, [this] {
         if (m_tree->currentItem()) {
@@ -682,6 +791,10 @@ BluMachCollectionWidget::BluMachCollectionWidget(QWidget *parent)
     QWidget::setTabOrder(m_tree, m_infoTabs);
     reloadLanguage();
     updateAppearance();
+    /* The collection opens on its cover unless the user prefers the last sheet read. */
+    if (VMManagerConfig(VMManagerConfig::ConfigType::General).getStringValue(QStringLiteral("blumach_catalog_open_cover"))
+        != QStringLiteral("0"))
+        showHome();
     // The catalogue is constructed before the main-window header connects to
     // selectionContextChanged. Repeat the initial context once the event loop
     // starts so the primary action always reflects the visible first product.
@@ -704,6 +817,7 @@ void BluMachCollectionWidget::createSelectedMachine()
 
 void BluMachCollectionWidget::resizeEvent(QResizeEvent *event)
 {
+    QTimer::singleShot(0, this, &BluMachCollectionWidget::arrangePlate);
     QWidget::resizeEvent(event);
     updateResponsiveLayout();
 }
@@ -761,7 +875,10 @@ void BluMachCollectionWidget::reloadLanguage()
     m_catalog.reloadLocale();
     const QString selected = m_selectedProductId;
     const QString selectedStatus = m_statusFilter->currentData().toString();
-    m_heading->setText(m_catalog.text(QStringLiteral("collection.title")));
+    /* The heading leads back to the cover. */
+    m_heading->setText(QStringLiteral("<a href=\"home\" style=\"color: %1; text-decoration: none;\">%2</a>")
+                           .arg(QApplication::palette().color(QPalette::WindowText).name(),
+                                m_catalog.text(QStringLiteral("collection.title")).toHtmlEscaped()));
     m_intro->setText(m_catalog.text(QStringLiteral("collection.intro")));
     m_search->setPlaceholderText(m_catalog.text(QStringLiteral("collection.search")));
     m_search->setAccessibleName(m_catalog.text(QStringLiteral("collection.search_accessible")));
@@ -950,6 +1067,7 @@ void BluMachCollectionWidget::loadUiState()
 {
     const VMManagerConfig config(VMManagerConfig::ConfigType::General);
     m_selectedProductId = config.getStringValue(QStringLiteral("blumach_catalog_selected_product"));
+    m_uiStateSelectedId = m_selectedProductId;
     const QString expandedValue = config.getStringValue(QStringLiteral("blumach_catalog_expanded_nodes"));
     m_hasSavedTreeState = !expandedValue.isEmpty();
     const auto expanded = expandedValue.split('|', Qt::SkipEmptyParts);
@@ -965,7 +1083,9 @@ void BluMachCollectionWidget::saveUiState()
 {
     if (m_restoringUiState || m_rebuildingTree)
         return;
-    m_uiStateSelectedId = m_selectedProductId;
+    /* The cover selects nothing; the last sheet stays remembered for those who open on it. */
+    if (!m_selectedProductId.isEmpty())
+        m_uiStateSelectedId = m_selectedProductId;
     m_savedExpandedIds = m_filterRevealActive ? m_expandedBeforeFilter : expandedTreeIds();
     m_hasSavedTreeState = true;
     m_uiStateTreeWidth = m_splitter->sizes().value(0);
@@ -1148,9 +1268,189 @@ bool BluMachCollectionWidget::matchesFacetFilters(const QJsonObject &commonFacet
     return true;
 }
 
+void BluMachCollectionWidget::fillPlate(const QVector<QPair<QString, QString>> &cells)
+{
+    while (auto *child = m_plateLayout->takeAt(0)) {
+        delete child->widget();
+        delete child;
+    }
+    for (const auto &entry : cells) {
+        auto *cell = new QFrame(m_plate);
+        cell->setObjectName(QStringLiteral("blumachPlateCell"));
+        auto *layout = new QVBoxLayout(cell);
+        layout->setContentsMargins(12, 6, 14, 7);
+        layout->setSpacing(1);
+        auto *key = new QLabel(entry.first.toUpper(), cell);
+        key->setObjectName(QStringLiteral("blumachPlateKey"));
+        auto *value = new QLabel(entry.second, cell);
+        value->setObjectName(QStringLiteral("blumachPlateValue"));
+        layout->addWidget(key);
+        layout->addWidget(value);
+        /* The style sheet sets the fonts, and the widths are measured right away. */
+        key->ensurePolished();
+        value->ensurePolished();
+        m_plateLayout->addWidget(cell, 0, m_plateLayout->count());
+    }
+    m_plate->setVisible(!cells.isEmpty());
+    m_plateColumns = 0;
+    arrangePlate();
+    /* The text column takes its width once the picture beside it is laid out. */
+    QTimer::singleShot(0, this, &BluMachCollectionWidget::arrangePlate);
+}
+
+/* Put the cells of the plate in as many rows as the width of the text column asks for. */
+void BluMachCollectionWidget::arrangePlate()
+{
+    QVector<QWidget *> cells;
+    for (int index = 0; index < m_plateLayout->count(); index++)
+        cells.append(m_plateLayout->itemAt(index)->widget());
+    if (cells.isEmpty())
+        return;
+
+    /* Cells line up in columns, so a column is as wide as its widest cell. */
+    const auto fits = [&cells](int columns, int available) {
+        int total = 2;
+        for (int column = 0; column < columns; column++) {
+            int widest = 0;
+            for (int index = column; index < cells.size(); index += columns)
+                widest = qMax(widest, cells.at(index)->sizeHint().width());
+            total += widest;
+        }
+        return total <= available;
+    };
+    const int available = m_title->width() > 0 ? m_title->width() : 520;
+    int       columns   = cells.size();
+    while (columns > 1 && !fits(columns, available))
+        columns--;
+    /* Rows of similar length, when they fit: five cells in two rows go three and two. */
+    const int rows     = (cells.size() + columns - 1) / columns;
+    const int balanced = (cells.size() + rows - 1) / rows;
+    if (fits(balanced, available))
+        columns = balanced;
+    if (columns == m_plateColumns)
+        return;
+    m_plateColumns = columns;
+
+    for (QWidget *cell : cells)
+        m_plateLayout->removeWidget(cell);
+    for (int index = 0; index < cells.size(); index++) {
+        QWidget *cell = cells.at(index);
+        cell->setProperty("last", index % columns == columns - 1 || index == cells.size() - 1);
+        cell->setProperty("lower", index >= columns);
+        cell->style()->unpolish(cell);
+        cell->style()->polish(cell);
+        m_plateLayout->addWidget(cell, index / columns, index % columns);
+    }
+}
+
+void BluMachCollectionWidget::showHome()
+{
+    m_showHome = true;
+    m_selectedProductId.clear();
+    if (m_tree->currentItem()) {
+        m_tree->clearSelection();
+        m_tree->setCurrentItem(nullptr);
+    } else
+        updateDetails(nullptr);
+}
+
+void BluMachCollectionWidget::populateHome()
+{
+    int                               total    = 0;
+    int                               created  = 0;
+    int                               pictured = 0;
+    QSet<QString>                     makers;
+    std::map<int, YearHistogram::Year> years;
+    for (const auto &product : m_catalog.products()) {
+        if (!product.visible)
+            continue;
+        const bool creatable = canCreateProduct(product);
+        total++;
+        created += creatable ? 1 : 0;
+        pictured += product.media.value(QStringLiteral("resource")).toString().isEmpty() ? 0 : 1;
+        makers.insert(product.manufacturerId);
+        if (const int year = firstYear(product.period)) {
+            years[year].total++;
+            years[year].created += creatable ? 1 : 0;
+        }
+    }
+
+    m_title->setText(tr("%1 computers documented").arg(total));
+    m_subtitle->setText(tr("Cover").toUpper());
+    m_summary->clear();
+    QVector<QPair<QString, QString>> plate {
+        { tr("Ready to create"), QString::number(created) },
+        { tr("With a picture"), QString::number(pictured) },
+        { tr("Manufacturers"), QString::number(makers.size()) }
+    };
+    if (!years.empty())
+        plate.append({ tr("Years"), QStringLiteral("%1\u2013%2").arg(years.begin()->first).arg(years.rbegin()->first) });
+    fillPlate(plate);
+
+    if (!years.empty()) {
+        m_overviewLayout->addWidget(makeSectionHeading(tr("Year by year"), m_overviewScroll));
+        m_overviewLayout->addWidget(new YearHistogram(years, m_overviewScroll));
+    }
+
+    /* Machines of the manager that came from the collection, latest first. */
+    char folder[1024] = {};
+    plat_get_global_config_dir(folder, sizeof(folder) - 1);
+    QSettings manager(QDir::cleanPath(QString::fromUtf8(folder) + QStringLiteral("/vmm.ini")), QSettings::IniFormat);
+    QVector<QPair<QString, QString>> used;
+    for (const QString &group : manager.childGroups()) {
+        const QString id = manager.value(group + QStringLiteral("/blumach_catalog_product_id")).toString();
+        if (!id.isEmpty() && m_catalog.product(id))
+            used.append({ manager.value(group + QStringLiteral("/timestamp")).toString(), id });
+    }
+    std::sort(used.begin(), used.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
+    QStringList recent;
+    for (const auto &entry : used)
+        if (!recent.contains(entry.second) && recent.size() < 6)
+            recent.append(entry.second);
+
+    if (!recent.isEmpty()) {
+        m_overviewLayout->addWidget(makeSectionHeading(tr("Used lately"), m_overviewScroll));
+        auto *cards = new QWidget(m_overviewScroll);
+        auto *grid  = new QGridLayout(cards);
+        grid->setContentsMargins(0, 0, 0, 0);
+        grid->setSpacing(8);
+        for (int index = 0; index < recent.size(); index++) {
+            const auto *product = m_catalog.product(recent.at(index));
+            auto       *card    = new QPushButton(QStringLiteral("%1\n%2").arg(product->name, m_catalog.periodText(*product)), cards);
+            card->setObjectName(QStringLiteral("blumachRecent"));
+            card->setCursor(Qt::PointingHandCursor);
+            const QString id = product->id;
+            connect(card, &QPushButton::clicked, this, [this, id] {
+                for (auto iterator = QTreeWidgetItemIterator(m_tree); *iterator; ++iterator) {
+                    if ((*iterator)->data(0, IdRole).toString() == id && (*iterator)->data(0, TypeRole).toInt() == ProductItem) {
+                        m_tree->setCurrentItem(*iterator);
+                        m_tree->scrollToItem(*iterator);
+                        break;
+                    }
+                }
+            });
+            grid->addWidget(card, index / 3, index % 3);
+        }
+        m_overviewLayout->addWidget(cards);
+    }
+
+    auto *option = new QCheckBox(tr("Open the collection on this cover"), m_overviewScroll);
+    option->setObjectName(QStringLiteral("blumachCoverOption"));
+    const VMManagerConfig config(VMManagerConfig::ConfigType::General);
+    option->setChecked(config.getStringValue(QStringLiteral("blumach_catalog_open_cover")) != QStringLiteral("0"));
+    connect(option, &QCheckBox::toggled, this, [](bool checked) {
+        const VMManagerConfig config(VMManagerConfig::ConfigType::General);
+        config.setStringValue(QStringLiteral("blumach_catalog_open_cover"), checked ? QStringLiteral("1") : QStringLiteral("0"));
+        config.sync();
+    });
+    m_overviewLayout->addWidget(option);
+    m_overviewLayout->addStretch(1);
+}
+
 void BluMachCollectionWidget::updateDetails(QTreeWidgetItem *item)
 {
     m_selectedProductId.clear();
+    m_plate->hide();
     m_statusBadge->hide();
     m_architectureBadge->hide();
     m_warningFrame->hide();
@@ -1164,6 +1464,11 @@ void BluMachCollectionWidget::updateDetails(QTreeWidgetItem *item)
     // position (particularly confusing when comparing technical details).
     for (auto *scroll : { m_overviewScroll, m_researchScroll, m_sourcesScroll })
         scroll->verticalScrollBar()->setValue(0);
+    if (!item && m_showHome) {
+        populateHome();
+        emit selectionContextChanged({}, {}, false);
+        return;
+    }
     if (!item) {
         m_title->setText(m_catalog.text(QStringLiteral("filter.no_results")));
         m_subtitle->setText(m_catalog.text(QStringLiteral("filter.no_results_hint")));
@@ -1269,19 +1574,34 @@ void BluMachCollectionWidget::updateDetails(QTreeWidgetItem *item)
     m_selectedProductId = product->id;
     saveUiState();
     m_title->setText(product->name);
-    m_subtitle->setText(m_catalog.periodText(*product));
+    {
+        const auto *maker  = m_catalog.manufacturer(product->manufacturerId);
+        const auto *family = m_catalog.family(product->familyId);
+        QStringList trail;
+        if (maker)
+            trail.append(maker->name);
+        if (family)
+            trail.append(family->name);
+        m_subtitle->setText(trail.join(QStringLiteral("  /  ")).toUpper());
+    }
     m_summary->setText(m_catalog.text(product->summaryKey));
     const auto debug = debugEntry(*product);
     const auto label = debugEntryLabel(m_catalog, debug);
-    m_statusBadge->setText(label.isEmpty() ? m_catalog.statusText(product->status) : label);
-    m_statusBadge->setProperty("debugEntry", static_cast<int>(debug));
-    m_statusBadge->style()->unpolish(m_statusBadge);
-    m_statusBadge->style()->polish(m_statusBadge);
-    m_statusBadge->show();
-    if (const auto *platform = m_catalog.platform(product->platformId)) {
-        m_architectureBadge->setText(platform->architecture);
-        m_architectureBadge->show();
+
+    QVector<QPair<QString, QString>> plate;
+    const QString period = m_catalog.periodText(*product);
+    if (!period.isEmpty())
+        plate.append({ tr("Year"), period });
+    for (const char *facet : { "form_factor", "cpu_generation", "video" }) {
+        const QString id = QString::fromLatin1(facet);
+        QStringList   values;
+        for (const auto &value : product->facets.value(id).toArray())
+            values.append(m_catalog.facetValueText(id, value.toString()));
+        if (!values.isEmpty())
+            plate.append({ m_catalog.facetLabel(id), values.join(QStringLiteral(", ")) });
     }
+    plate.append({ tr("Status"), label.isEmpty() ? m_catalog.statusText(product->status) : label });
+    fillPlate(plate);
     const auto formFactors = product->facets.value(QStringLiteral("form_factor")).toArray();
     const QString formFactor = formFactors.isEmpty() ? QStringLiteral("desktop")
                                                      : formFactors.at(0).toString();
@@ -1303,10 +1623,6 @@ void BluMachCollectionWidget::updateDetails(QTreeWidgetItem *item)
     static_cast<MachineIllustration *>(m_machineIllustration)
         ->setProduct(product->name, formFactor, genericLabel, product->media, mediaLabel, mediaCredit);
     updateResponsiveLayout();
-    if (!product->warningKey.isEmpty()) {
-        m_warningLabel->setText(m_catalog.text(product->warningKey));
-        m_warningFrame->show();
-    }
     populateOverview(*product);
     bool hasResearch = false;
     bool hasSources = false;
@@ -1398,6 +1714,16 @@ void BluMachCollectionWidget::populateVariantGroup(QTreeWidgetItem *item)
 void BluMachCollectionWidget::populateOverview(const BluMachProduct &product)
 {
     clearLayout(m_overviewLayout);
+    if (!product.warningKey.isEmpty()) {
+        auto *warning = new QFrame(m_overviewScroll);
+        warning->setObjectName(QStringLiteral("blumachWarning"));
+        auto *warningLayout = new QHBoxLayout(warning);
+        warningLayout->setContentsMargins(12, 9, 12, 9);
+        auto *text = makeWrappedLabel(m_catalog.text(product.warningKey), warning);
+        text->setObjectName(QStringLiteral("blumachWarningText"));
+        warningLayout->addWidget(text);
+        m_overviewLayout->addWidget(warning);
+    }
     m_overviewLayout->addWidget(makeSectionHeading(m_catalog.text(QStringLiteral("collection.history")), m_overviewScroll));
     m_overviewLayout->addWidget(makeWrappedLabel(m_catalog.text(product.historyKey), m_overviewScroll));
     m_overviewLayout->addWidget(makeSectionHeading(m_catalog.text(QStringLiteral("collection.hardware")), m_overviewScroll));
@@ -1686,6 +2012,10 @@ void BluMachCollectionWidget::applyFilter()
             updateDetails(current);
         return;
     }
+    if (m_showHome && !revealMatches) {
+        updateDetails(nullptr);
+        return;
+    }
     for (auto iterator = QTreeWidgetItemIterator(m_tree); *iterator; ++iterator) {
         auto *candidate = *iterator;
         const int type = candidate->data(0, TypeRole).toInt();
@@ -1739,6 +2069,15 @@ void BluMachCollectionWidget::updateAppearance()
         "QWidget#blumachCollection[compact=\"true\"] QLabel#blumachBadge { padding: 2px 6px; }"
         "QFrame#blumachWarning { color: %4; background: %9; border: 0; border-left: 3px solid %8; border-radius: 6px; }"
         "QFrame#blumachDetailSection { background: %3; border: 1px solid %6; border-radius: 7px; }"
+        "QFrame#blumachPlate { background: %2; border: 1px solid %4; border-radius: 3px; }"
+        "QPushButton#blumachRecent { color: %4; background: %3; border: 1px solid %6; border-radius: 4px; padding: 9px 12px; text-align: left; }"
+        "QPushButton#blumachRecent:hover, QPushButton#blumachRecent:focus { border-color: %4; }"
+        "QCheckBox#blumachCoverOption { color: %5; background: transparent; }"
+        "QFrame#blumachPlateCell { background: transparent; border: 0; border-right: 1px solid %6; }"
+        "QFrame#blumachPlateCell[last=\"true\"] { border-right: 0; }"
+        "QFrame#blumachPlateCell[lower=\"true\"] { border-top: 1px solid %6; }"
+        "QLabel#blumachPlateKey { color: %5; background: transparent; font-size: 10px; }"
+        "QLabel#blumachPlateValue { color: %4; background: transparent; font-weight: 600; }"
         "QLabel#blumachSectionHeading { color: %4; background: transparent; font-weight: 600; }"
         "QLabel#blumachFieldName { color: %5; background: transparent; font-weight: 600; }"
         "QScrollArea { background: transparent; border: 0; }"
@@ -1763,6 +2102,8 @@ void BluMachCollectionWidget::updateAppearance()
         .arg(QString::number(static_cast<int>(DebugEntry::Research)), debugEntryColor(DebugEntry::Research, pal).name(),
              QString::number(static_cast<int>(DebugEntry::Hidden)), debugEntryColor(DebugEntry::Hidden, pal).name(),
              baseColor.name()));
+    m_heading->setText(QStringLiteral("<a href=\"home\" style=\"color: %1; text-decoration: none;\">%2</a>")
+                           .arg(textColor.name(), m_catalog.text(QStringLiteral("collection.title")).toHtmlEscaped()));
     setProperty("compact", m_compactLayout);
     style()->unpolish(this);
     style()->polish(this);

@@ -18,6 +18,8 @@ QScreen *screenOfWidget(QWidget *widget);
 #ifdef Q_OS_WINDOWS
 bool isWindowsLightTheme(void);
 QPalette darkUiPalette();
+QPalette lightUiPalette();
+QString  blumachDarkStyle(QString sheet);
 void setWin11RoundedCorners(WId hwnd, bool enable);
 #endif
 QString currentUuid();
