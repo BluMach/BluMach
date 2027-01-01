@@ -3495,10 +3495,10 @@ msgstr ""
 msgid "Enter: choose   Del: eject   Esc: close"
 msgstr ""
 
-msgid "Select Floppy Image for A:"
+msgid "Select Floppy Image for %c:"
 msgstr ""
 
-msgid "Select Floppy Image for B:"
+msgid "RECENT"
 msgstr ""
 
 msgid "Select CD-ROM Image"
@@ -3528,5 +3528,23 @@ msgstr ""
 msgid "Mount this folder"
 msgstr ""
 
-msgid "Enter: choose   Left: up   Tab: all files   Esc: back"
+msgid "Enter: choose   Left: up   A-Z: jump   Tab: all files   Esc: back"
+msgstr ""
+
+msgid "Machine sheet"
+msgstr ""
+
+msgid "Sheet"
+msgstr ""
+
+msgid "Family"
+msgstr ""
+
+msgid "This machine has no sheet in the catalogue."
+msgstr ""
+
+msgid "Several catalogue sheets share this board:"
+msgstr ""
+
+msgid "FOLDER"
 msgstr ""

@@ -87,6 +87,12 @@ qt_osd_send_f12(void)
     QMetaObject::invokeMethod(main_window, "sendF12", Qt::QueuedConnection);
 }
 
+void
+qt_osd_show_sheet(void)
+{
+    QMetaObject::invokeMethod(main_window, "showMachineSheet", Qt::QueuedConnection);
+}
+
 const char *
 qt_osd_translate(const char *text)
 {
@@ -116,7 +122,8 @@ const osd_host_t qt_osd_host = {
     qt_osd_request_exit,
     qt_osd_send_f12,
     qt_osd_translate,
-    qt_osd_ui_font
+    qt_osd_ui_font,
+    qt_osd_show_sheet
 };
 
 void

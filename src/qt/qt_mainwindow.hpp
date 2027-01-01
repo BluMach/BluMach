@@ -90,6 +90,7 @@ private slots:
     void on_actionPause_triggered();
     void on_actionToggle_OSD_triggered();
     void sendF12();
+    void showMachineSheet();
     void on_actionCtrl_Alt_Del_triggered();
     void on_actionCtrl_Alt_Esc_triggered();
     void on_actionCtrl_Alt_S_triggered();
@@ -215,6 +216,7 @@ private:
     QLabel *toolbar_label, *caps_label, *scroll_label, *num_label, *kana_label;
     QIcon   caps_icon, scroll_icon, num_icon, kana_icon;
     QIcon   caps_icon_off, scroll_icon_off, num_icon_off, kana_icon_off;
+    QAction *sheetAction = nullptr;
 
     bool isShowMessage  = false;
     bool isNonPause     = false;

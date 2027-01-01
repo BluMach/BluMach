@@ -129,6 +129,10 @@ void qt_set_sequence_auto_mnemonic(bool b);
 #include "qt_mediamenu.hpp"
 #include "qt_util.hpp"
 #include "qt_osd.hpp"
+#include "qt_blumach_theme.hpp"
+#include "qt_blumach_sheet.hpp"
+
+#include <QToolButton>
 
 #if defined __unix__ && !defined __HAIKU__
 #    ifndef Q_OS_MACOS
@@ -339,14 +343,14 @@ MainWindow::MainWindow(QWidget *parent)
     statusBar()->addPermanentWidget(hertz_label);
     frameRateTimer->start(1000);
 
-    num_icon        = QIcon(":/settings/qt/icons/num_lock_on.ico");
-    num_icon_off    = QIcon(":/settings/qt/icons/num_lock_off.ico");
-    scroll_icon     = QIcon(":/settings/qt/icons/scroll_lock_on.ico");
-    scroll_icon_off = QIcon(":/settings/qt/icons/scroll_lock_off.ico");
-    caps_icon       = QIcon(":/settings/qt/icons/caps_lock_on.ico");
-    caps_icon_off   = QIcon(":/settings/qt/icons/caps_lock_off.ico");
-    kana_icon       = QIcon(":/settings/qt/icons/kana_lock_on.ico");
-    kana_icon_off   = QIcon(":/settings/qt/icons/kana_lock_off.ico");
+    num_icon = BluMachTheme::lockIcon(QStringLiteral("1"), true);
+    num_icon_off = BluMachTheme::lockIcon(QStringLiteral("1"), false);
+    scroll_icon = BluMachTheme::lockIcon(QStringLiteral("\u2193"), true);
+    scroll_icon_off = BluMachTheme::lockIcon(QStringLiteral("\u2193"), false);
+    caps_icon = BluMachTheme::lockIcon(QStringLiteral("A"), true);
+    caps_icon_off = BluMachTheme::lockIcon(QStringLiteral("A"), false);
+    kana_icon = BluMachTheme::lockIcon(QStringLiteral("K"), true);
+    kana_icon_off = BluMachTheme::lockIcon(QStringLiteral("K"), false);
 
     num_label = new QLabel;
     num_label->setPixmap(num_icon_off.pixmap(QSize(16, 16)));
@@ -396,7 +400,54 @@ MainWindow::MainWindow(QWidget *parent)
 #ifdef Q_OS_WINDOWS
     util::setWin11RoundedCorners(this->winId(), (hide_status_bar ? false : true));
 #endif
-    statusBar()->setStyleSheet("QStatusBar::item {border: None; } QStatusBar QLabel { margin-right: 2px; margin-bottom: 1px; }");
+    BluMachTheme::applyWindowFrame(this);
+    menuBar()->setStyleSheet(BluMachTheme::menuBarStyle());
+    ui->toolBar->setStyleSheet(BluMachTheme::toolBarStyle());
+    statusBar()->setStyleSheet(BluMachTheme::statusBarStyle());
+
+    ui->toolBar->setIconSize(QSize(20, 20));
+    const std::pair<QAction *, BluMachTheme::Glyph> glyphs[] = {
+        { ui->actionPause,           BluMachTheme::Glyph::Pause       },
+        { ui->actionFast_forward,    BluMachTheme::Glyph::FastForward },
+        { ui->actionHard_Reset,      BluMachTheme::Glyph::Reset       },
+        { ui->actionACPI_Shutdown,   BluMachTheme::Glyph::Power       },
+        { ui->actionSettings,        BluMachTheme::Glyph::Settings    },
+        { ui->actionTake_screenshot, BluMachTheme::Glyph::Screenshot  },
+        { ui->actionCopy_screenshot, BluMachTheme::Glyph::Copy        }
+    };
+    for (const auto &[action, glyph] : glyphs) {
+        action->setIcon(BluMachTheme::icon(glyph));
+        /* The glyphs are drawn for the dark frame, not for a menu. */
+        action->setIconVisibleInMenu(false);
+    }
+    for (QAction *action : { ui->actionCtrl_Alt_Del, ui->actionCtrl_Alt_Esc }) {
+        if (auto *button = qobject_cast<QToolButton *>(ui->toolBar->widgetForAction(action))) {
+            button->setToolButtonStyle(Qt::ToolButtonTextOnly);
+            button->setProperty("keycap", true);
+        }
+    }
+
+    sheetAction = new QAction(BluMachTheme::icon(BluMachTheme::Glyph::Sheet), tr("Machine sheet"), this);
+    sheetAction->setCheckable(true);
+    sheetAction->setIconVisibleInMenu(false);
+    ui->menuView->addAction(sheetAction);
+    ui->toolBar->addSeparator();
+    ui->toolBar->addAction(sheetAction);
+    connect(sheetAction, &QAction::toggled, this, [this](bool checked) {
+        auto *sheet = findChild<BluMachMachineSheet *>();
+        if (!sheet && checked) {
+            sheet = new BluMachMachineSheet(this);
+            connect(sheet, &BluMachMachineSheet::visibilityChanged, sheetAction, &QAction::setChecked);
+        }
+        if (!sheet)
+            return;
+        if (checked) {
+            /* The sheet leaves the emulator running; do not keep captured keys down. */
+            releaseKeyboard();
+            keyboard_all_up();
+        }
+        sheet->setVisible(checked);
+    });
     this->centralWidget()->setStyleSheet("background-color: black;");
     ui->toolBar->setVisible(!hide_tool_bar);
 #ifdef _WIN32
@@ -1443,6 +1494,12 @@ MainWindow::on_actionSend_F1_triggered()
     if (!keyboard_get_in_reset())
         keyboard_input(0, 0x3b);
     keyboard_toggle_override();
+}
+
+void
+MainWindow::showMachineSheet()
+{
+    sheetAction->setChecked(true);
 }
 
 void
@@ -2589,7 +2646,7 @@ MainWindow::setSendKeyboardInput(bool enabled)
 void
 MainWindow::updateUiPauseState()
 {
-    const auto pause_icon   = dopause ? QIcon(":/menuicons/qt/icons/run.ico") : QIcon(":/menuicons/qt/icons/pause.ico");
+    const auto pause_icon   = BluMachTheme::icon(dopause ? BluMachTheme::Glyph::Run : BluMachTheme::Glyph::Pause);
     const auto tooltip_text = dopause ? QString(tr("Resume execution")) : QString(tr("Pause execution"));
     const auto menu_text    = dopause ? QString(tr("Re&sume")) : QString(tr("&Pause"));
     ui->actionPause->setIcon(pause_icon);

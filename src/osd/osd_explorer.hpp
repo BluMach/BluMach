@@ -24,6 +24,7 @@ struct OsdExplorerConfig {
     OsdExplorerMode    mode            = OsdExplorerMode::File;
     const char *const *extension_globs = nullptr;
     const char        *initial_path    = nullptr; /* file to select, or folder to open */
+    std::vector<std::string> recent;             /* files offered above every folder */
 };
 
 struct OsdExplorerResult {
@@ -50,10 +51,12 @@ private:
         EntryKind   kind = EntryKind::File;
         std::string name;
         fs::path    path;
+        std::string heading; /* shown above the entry */
     };
 
     void Enter(const fs::path &path, const std::string &select);
     void GoUp();
+    void Type(unsigned int character);
 
     OsdExplorerConfig  config_         = {};
     fs::path           current_path_;
@@ -61,6 +64,9 @@ private:
     int                selection_      = 0;
     bool               show_all_files_ = false;
     bool               scroll_pending_ = false;
+    int                first_in_folder_ = 0; /* entries before it are recent files */
+    std::string        typed_;               /* prefix typed to jump to an entry */
+    double             typed_time_     = 0.0;
 };
 
 #endif

@@ -76,7 +76,6 @@ enum OsdView {
     VIEW_MENU,
     VIEW_LOG,
     VIEW_FILE_FLOPPY,
-    VIEW_FILE_FLOPPY_B,
     VIEW_FILE_CD,
     VIEW_FILE_RDISK,
     VIEW_FILE_CART,
@@ -85,6 +84,7 @@ enum OsdView {
 };
 
 static OsdView   current_view   = VIEW_MENU;
+static int       view_drive     = 0; /* drive the file list is choosing for */
 static int       menu_sel       = 0;
 static float     panel_progress = 0.0f;
 
@@ -108,6 +108,13 @@ static std::mutex  log_mutex;
 static bool        log_scroll_pending = false;
 
 static void show_main_menu(void);
+
+unsigned int osd_core_row_color(bool selected, bool dim)
+{
+    if (selected)
+        return IM_COL32(28, 37, 44, 255);
+    return ImGui::GetColorU32(dim ? ImGuiCol_TextDisabled : ImGuiCol_Text);
+}
 
 static const char *tr_osd(const char *text)
 {
@@ -259,8 +266,7 @@ static const char *const mo_exts[] = {
 static const char *const *exts_for_view(OsdView v)
 {
     switch (v) {
-        case VIEW_FILE_FLOPPY:
-        case VIEW_FILE_FLOPPY_B: return floppy_exts;
+        case VIEW_FILE_FLOPPY: return floppy_exts;
         case VIEW_FILE_CD:     return cd_exts;
         case VIEW_FILE_RDISK:  return rdisk_exts;
         case VIEW_FILE_CART:   return cart_exts;
@@ -279,25 +285,23 @@ static void mount_path(const char *path)
     snprintf(msg, sizeof(msg), "Loading: %s", path);
     osd_log_push(msg);
     pclog_toggle_suppr();
+    const uint8_t drive = (uint8_t) view_drive;
     switch (current_view) {
         case VIEW_FILE_FLOPPY:
-            floppy_mount(0, (char *) path, 0);
-            break;
-        case VIEW_FILE_FLOPPY_B:
-            floppy_mount(1, (char *) path, 0);
+            floppy_mount(drive, (char *) path, 0);
             break;
         case VIEW_FILE_CD:
         case VIEW_CD_FOLDER:
-            cdrom_mount(0, (char *) path);
+            cdrom_mount(drive, (char *) path);
             break;
         case VIEW_FILE_RDISK:
-            rdisk_mount(0, (char *) path, 0);
+            rdisk_mount(drive, (char *) path, 0);
             break;
         case VIEW_FILE_CART:
-            cartridge_mount(0, (char *) path, 0);
+            cartridge_mount(drive, (char *) path, 0);
             break;
         case VIEW_FILE_MO:
-            mo_mount(0, (char *) path, 0);
+            mo_mount(drive, (char *) path, 0);
             break;
         default:
             pclog_toggle_suppr();
@@ -314,10 +318,10 @@ void osd_core_setup_style(void)
     osd_style_base      = ImGuiStyle();
     ImGuiStyle &s       = osd_style_base;
     s.WindowRounding    = 0.0f;
-    s.ChildRounding     = 6.0f;
-    s.FrameRounding     = 6.0f;
-    s.ScrollbarRounding = 6.0f;
-    s.GrabRounding      = 6.0f;
+    s.ChildRounding     = 3.0f;
+    s.FrameRounding     = 3.0f;
+    s.ScrollbarRounding = 3.0f;
+    s.GrabRounding      = 3.0f;
     s.WindowBorderSize  = 0.0f;
     s.FrameBorderSize   = 0.0f;
     s.ItemSpacing       = ImVec2(8, 4);
@@ -325,10 +329,11 @@ void osd_core_setup_style(void)
     s.FramePadding      = ImVec2(8, 4);
     s.ScrollbarSize     = 8.0f;
 
-    const ImVec4 night  = ImVec4(0.055f, 0.075f, 0.125f, 0.97f);
-    const ImVec4 raised = ImVec4(0.110f, 0.145f, 0.220f, 1.00f);
-    const ImVec4 blue   = ImVec4(0.145f, 0.390f, 0.920f, 1.00f);
-    const ImVec4 bright = ImVec4(0.230f, 0.510f, 0.965f, 1.00f);
+    const ImVec4 night    = ImVec4(0.063f, 0.153f, 0.227f, 0.97f);
+    const ImVec4 raised   = ImVec4(0.106f, 0.224f, 0.314f, 1.00f);
+    const ImVec4 blue     = ImVec4(0.192f, 0.357f, 0.494f, 1.00f);
+    const ImVec4 concrete = ImVec4(0.902f, 0.886f, 0.859f, 1.00f);
+    const ImVec4 pressed  = ImVec4(0.800f, 0.780f, 0.745f, 1.00f);
 
     ImVec4 *c = s.Colors;
     c[ImGuiCol_WindowBg]             = night;
@@ -337,24 +342,25 @@ void osd_core_setup_style(void)
     c[ImGuiCol_Border]               = raised;
     c[ImGuiCol_TitleBg]              = raised;
     c[ImGuiCol_TitleBgActive]        = raised;
-    c[ImGuiCol_Header]               = blue;
-    c[ImGuiCol_HeaderHovered]        = blue;
-    c[ImGuiCol_HeaderActive]         = bright;
+    /* The selected row is a light bar; see osd_core_row_color(). */
+    c[ImGuiCol_Header]               = concrete;
+    c[ImGuiCol_HeaderHovered]        = concrete;
+    c[ImGuiCol_HeaderActive]         = pressed;
     c[ImGuiCol_Button]               = raised;
     c[ImGuiCol_ButtonHovered]        = blue;
-    c[ImGuiCol_ButtonActive]         = bright;
+    c[ImGuiCol_ButtonActive]         = blue;
     c[ImGuiCol_FrameBg]              = raised;
     c[ImGuiCol_FrameBgHovered]       = raised;
     c[ImGuiCol_FrameBgActive]        = blue;
-    c[ImGuiCol_CheckMark]            = bright;
+    c[ImGuiCol_CheckMark]            = concrete;
     c[ImGuiCol_ScrollbarBg]          = ImVec4(0.0f, 0.0f, 0.0f, 0.0f);
     c[ImGuiCol_ScrollbarGrab]        = raised;
     c[ImGuiCol_ScrollbarGrabHovered] = blue;
-    c[ImGuiCol_ScrollbarGrabActive]  = bright;
-    c[ImGuiCol_Text]                 = ImVec4(0.945f, 0.960f, 0.985f, 1.00f);
-    c[ImGuiCol_TextDisabled]         = ImVec4(0.560f, 0.620f, 0.720f, 1.00f);
+    c[ImGuiCol_ScrollbarGrabActive]  = blue;
+    c[ImGuiCol_Text]                 = concrete;
+    c[ImGuiCol_TextDisabled]         = ImVec4(0.522f, 0.596f, 0.659f, 1.00f);
     c[ImGuiCol_Separator]            = raised;
-    c[ImGuiCol_NavHighlight]         = bright;
+    c[ImGuiCol_NavHighlight]         = concrete;
 
     osd_style_ready = true;
     apply_layout_scale();
@@ -365,14 +371,10 @@ void osd_core_setup_style(void)
 /* ------------------------------------------------------------------ */
 enum OsdAction {
     ACT_NONE,
-    ACT_EJECT_FLOPPY,
-    ACT_EJECT_FLOPPY_B,
-    ACT_EJECT_CD,
-    ACT_EJECT_RDISK,
-    ACT_EJECT_CART,
-    ACT_EJECT_MO,
+    ACT_EJECT,
     ACT_HARDRESET,
     ACT_SEND_F12,
+    ACT_SHEET,
     ACT_FULLSCREEN,
     ACT_EXIT,
     ACT_CLOSE_OSD
@@ -386,47 +388,53 @@ struct MenuItem {
 };
 
 static bool
-isFirstCdromAvailable(void)
+ide_present(void)
 {
     const char *name = hdc_get_internal_name(hdc_current[0]);
-    if ((cdrom[0].bus_type == CDROM_BUS_ATAPI) && !((machine_has_flags(machine, MACHINE_IDE_QUAD) > 0) || other_ide_present) && memcmp(name, "ide", 3) && memcmp(name, "xtide", 5) && memcmp(name, "mcide", 5))
-        return false;
-    if ((cdrom[0].bus_type == CDROM_BUS_SCSI) && !((machine_has_flags(machine, MACHINE_SCSI) > 0) || other_scsi_present) && (scsi_card_current[0] == 0) && (scsi_card_current[1] == 0) && (scsi_card_current[2] == 0) && (scsi_card_current[3] == 0))
-        return false;
-    if ((cdrom[0].bus_type == CDROM_BUS_MITSUMI || cdrom[0].bus_type == CDROM_BUS_MKE) && (cdrom_interface_current == 0))
-        return false;
-    if (cdrom[0].bus_type != 0) {
-        return true;
-    }
-    return false;
+    return (machine_has_flags(machine, MACHINE_IDE_QUAD) > 0) || other_ide_present
+        || !memcmp(name, "ide", 3) || !memcmp(name, "xtide", 5) || !memcmp(name, "mcide", 5);
 }
 
 static bool
-isFirstRdiskAvailable(void)
+scsi_present(void)
 {
-    const char *name = hdc_get_internal_name(hdc_current[0]);
-    if ((rdisk_drives[0].bus_type == RDISK_BUS_ATAPI) && !((machine_has_flags(machine, MACHINE_IDE_QUAD) > 0) || other_ide_present) && memcmp(name, "ide", 3) && memcmp(name, "xtide", 5) && memcmp(name, "mcide", 5))
-        return false;
-    if ((rdisk_drives[0].bus_type == RDISK_BUS_SCSI) && !((machine_has_flags(machine, MACHINE_SCSI) > 0) || other_scsi_present) && (scsi_card_current[0] == 0) && (scsi_card_current[1] == 0) && (scsi_card_current[2] == 0) && (scsi_card_current[3] == 0))
-        return false;
-    if (rdisk_drives[0].bus_type != 0) {
-        return true;
-    }
-    return false;
+    return (machine_has_flags(machine, MACHINE_SCSI) > 0) || other_scsi_present
+        || scsi_card_current[0] || scsi_card_current[1] || scsi_card_current[2] || scsi_card_current[3];
 }
 
 static bool
-isFirstMoAvailable(void)
+cdrom_available(int drive)
 {
-    const char *name = hdc_get_internal_name(hdc_current[0]);
-    if ((mo_drives[0].bus_type == RDISK_BUS_ATAPI) && !((machine_has_flags(machine, MACHINE_IDE_QUAD) > 0) || other_ide_present) && memcmp(name, "ide", 3) && memcmp(name, "xtide", 5) && memcmp(name, "mcide", 5))
-        return false;
-    if ((mo_drives[0].bus_type == RDISK_BUS_SCSI) && !((machine_has_flags(machine, MACHINE_SCSI) > 0) || other_scsi_present) && (scsi_card_current[0] == 0) && (scsi_card_current[1] == 0) && (scsi_card_current[2] == 0) && (scsi_card_current[3] == 0))
-        return false;
-    if (mo_drives[0].bus_type != 0) {
-        return true;
+    switch (cdrom[drive].bus_type) {
+        case 0:                 return false;
+        case CDROM_BUS_ATAPI:   return ide_present();
+        case CDROM_BUS_SCSI:    return scsi_present();
+        case CDROM_BUS_MITSUMI:
+        case CDROM_BUS_MKE:     return cdrom_interface_current != 0;
+        default:                return true;
     }
-    return false;
+}
+
+static bool
+rdisk_available(int drive)
+{
+    switch (rdisk_drives[drive].bus_type) {
+        case 0:               return false;
+        case RDISK_BUS_ATAPI: return ide_present();
+        case RDISK_BUS_SCSI:  return scsi_present();
+        default:              return true;
+    }
+}
+
+static bool
+mo_available(int drive)
+{
+    switch (mo_drives[drive].bus_type) {
+        case 0:               return false;
+        case RDISK_BUS_ATAPI: return ide_present();
+        case RDISK_BUS_SCSI:  return scsi_present();
+        default:              return true;
+    }
 }
 
 struct MenuRow {
@@ -435,7 +443,8 @@ struct MenuRow {
     std::string detail;  /* mounted image name, for media rows */
     OsdAction   action;  /* ACT_NONE opens view */
     OsdView     view;
-    OsdAction   eject;   /* ACT_NONE when there is nothing to eject */
+    int         drive;
+    bool        loaded;  /* there is an image to eject */
 };
 
 static std::string
@@ -454,36 +463,56 @@ build_rows(void)
     std::vector<MenuRow> rows;
     const char          *section = tr_osd("DISKS");
 
-    auto media = [&](const char *label, const char *path, OsdView view, OsdAction eject) {
+    auto media = [&](const std::string &label, const char *path, OsdView view, int drive) {
         const bool loaded = path[0] != 0;
-        rows.push_back({ section, label, loaded ? media_name(path) : tr_osd("empty"), ACT_NONE, view,
-                         loaded ? eject : ACT_NONE });
+        rows.push_back({ section, label, loaded ? media_name(path) : tr_osd("empty"), ACT_NONE, view, drive, loaded });
         section = nullptr;
     };
-    auto item = [&](const char *label, OsdAction action, OsdView view) {
-        rows.push_back({ section, tr_osd(label), "", action, view, ACT_NONE });
+    auto item = [&](const char *label, OsdAction action, OsdView view, int drive = 0) {
+        rows.push_back({ section, tr_osd(label), "", action, view, drive, false });
         section = nullptr;
+    };
+    /* "CD" when there is one drive of the kind, "CD 1", "CD 2" when there are more. */
+    auto numbered = [](const char *name, int index, int total) {
+        return total > 1 ? std::string(name) + ' ' + std::to_string(index) : std::string(name);
+    };
+    auto count = [](int drives, bool (*available)(int)) {
+        int total = 0;
+        for (int i = 0; i < drives; i++)
+            total += available(i) ? 1 : 0;
+        return total;
     };
 
-    if (fdd_get_type(0))
-        media("A:", floppyfns[0], VIEW_FILE_FLOPPY, ACT_EJECT_FLOPPY);
-    if (fdd_get_type(1))
-        media("B:", floppyfns[1], VIEW_FILE_FLOPPY_B, ACT_EJECT_FLOPPY_B);
-    if (isFirstCdromAvailable()) {
-        media("CD", cdrom[0].image_path, VIEW_FILE_CD, ACT_EJECT_CD);
-        item("Mount folder as CD", ACT_NONE, VIEW_CD_FOLDER);
-    }
-    if (isFirstRdiskAvailable())
-        media(tr_osd("Removable"), rdisk_drives[0].image_path, VIEW_FILE_RDISK, ACT_EJECT_RDISK);
+    for (int i = 0; i < FDD_NUM; i++)
+        if (fdd_get_type(i))
+            media(std::string(1, (char) ('A' + i)) + ':', floppyfns[i], VIEW_FILE_FLOPPY, i);
+
+    int total = count(CDROM_NUM, cdrom_available);
+    for (int i = 0, n = 0; i < CDROM_NUM; i++)
+        if (cdrom_available(i)) {
+            media(numbered("CD", ++n, total), cdrom[i].image_path, VIEW_FILE_CD, i);
+            item("Mount folder as CD", ACT_NONE, VIEW_CD_FOLDER, i);
+        }
+
+    total = count(RDISK_NUM, rdisk_available);
+    for (int i = 0, n = 0; i < RDISK_NUM; i++)
+        if (rdisk_available(i))
+            media(numbered(tr_osd("Removable"), ++n, total), rdisk_drives[i].image_path, VIEW_FILE_RDISK, i);
+
     if (machine_has_cartridge(machine))
-        media(tr_osd("Cartridge"), cart_fns[0], VIEW_FILE_CART, ACT_EJECT_CART);
-    if (isFirstMoAvailable())
-        media("MO", mo_drives[0].image_path, VIEW_FILE_MO, ACT_EJECT_MO);
+        for (int i = 0; i < 2; i++)
+            media(numbered(tr_osd("Cartridge"), i + 1, 2), cart_fns[i], VIEW_FILE_CART, i);
+
+    total = count(MO_NUM, mo_available);
+    for (int i = 0, n = 0; i < MO_NUM; i++)
+        if (mo_available(i))
+            media(numbered("MO", ++n, total), mo_drives[i].image_path, VIEW_FILE_MO, i);
 
     section = tr_osd("MACHINE");
     item("Full screen", ACT_FULLSCREEN, VIEW_MENU);
     item("Send F12", ACT_SEND_F12, VIEW_MENU);
     item("Hard reset", ACT_HARDRESET, VIEW_MENU);
+    item("Machine sheet", ACT_SHEET, VIEW_MENU);
     item("Event log", ACT_NONE, VIEW_LOG);
     item("Exit", ACT_EXIT, VIEW_MENU);
 
@@ -496,13 +525,14 @@ static void show_main_menu(void)
 }
 
 static const char *
-view_title(OsdView v)
+view_title(OsdView v, int drive)
 {
+    static char floppy[128];
+
     switch (v) {
         case VIEW_FILE_FLOPPY:
-            return tr_osd("Select Floppy Image for A:");
-        case VIEW_FILE_FLOPPY_B:
-            return tr_osd("Select Floppy Image for B:");
+            snprintf(floppy, sizeof(floppy), tr_osd("Select Floppy Image for %c:"), 'A' + drive);
+            return floppy;
         case VIEW_FILE_CD:
             return tr_osd("Select CD-ROM Image");
         case VIEW_FILE_RDISK:
@@ -533,39 +563,88 @@ memory_key(OsdView v)
 }
 
 static const char *
-mounted_path(OsdView v)
+mounted_path(OsdView v, int drive)
 {
     switch (v) {
-        case VIEW_FILE_FLOPPY:   return floppyfns[0];
-        case VIEW_FILE_FLOPPY_B: return floppyfns[1];
-        case VIEW_FILE_CD:       return cdrom[0].image_path;
-        case VIEW_FILE_RDISK:    return rdisk_drives[0].image_path;
-        case VIEW_FILE_CART:     return cart_fns[0];
-        case VIEW_FILE_MO:       return mo_drives[0].image_path;
-        default:                 return "";
+        case VIEW_FILE_FLOPPY: return floppyfns[drive];
+        case VIEW_FILE_CD:     return cdrom[drive].image_path;
+        case VIEW_FILE_RDISK:  return rdisk_drives[drive].image_path;
+        case VIEW_FILE_CART:   return cart_fns[drive];
+        case VIEW_FILE_MO:     return mo_drives[drive].image_path;
+        default:               return "";
     }
 }
 
+/* Images the drive has held before, newest first: the history of the Media menu. */
+static std::vector<std::string>
+recent_images(OsdView v, int drive)
+{
+    char **history = nullptr;
+    int    size    = 0;
+    switch (v) {
+        case VIEW_FILE_FLOPPY:
+            history = fdd_image_history[drive];
+            size    = FLOPPY_IMAGE_HISTORY;
+            break;
+        case VIEW_FILE_CD:
+            history = cdrom[drive].image_history;
+            size    = CD_IMAGE_HISTORY;
+            break;
+        case VIEW_FILE_RDISK:
+            history = rdisk_drives[drive].image_history;
+            size    = RDISK_IMAGE_HISTORY;
+            break;
+        case VIEW_FILE_CART:
+            history = cart_image_history[drive];
+            size    = CART_IMAGE_HISTORY;
+            break;
+        case VIEW_FILE_MO:
+            history = mo_drives[drive].image_history;
+            size    = MO_IMAGE_HISTORY;
+            break;
+        default:
+            break;
+    }
+
+    std::vector<std::string> images;
+    for (int i = 0; i < size; i++) {
+        const char *path = history[i];
+        if (!path || !path[0])
+            continue;
+        if (!strncmp(path, "wp://", 5))
+            path += 5;
+        /* Host drives and the like are not files to pick. */
+        if (strstr(path, "://"))
+            continue;
+        std::string full = path_abs((char *) path) ? path : std::string(usr_path) + path;
+        if (std::find(images.begin(), images.end(), full) == images.end())
+            images.push_back(full);
+    }
+    return images;
+}
+
 static void
-open_browser(OsdView view)
+open_browser(OsdView view, int drive)
 {
     static char section[] = "OSD";
     static char initial[OSD_PATH_CAPACITY];
 
-    const char *path = mounted_path(view);
+    const char *path = mounted_path(view, drive);
     if (!path[0])
         path = config_get_string(section, (char *) memory_key(view), (char *) "");
     if (!strncmp(path, "wp://", 5))
         path += 5;
     snprintf(initial, sizeof(initial), "%s", path);
 
-    explorer_config.title           = view_title(view);
+    explorer_config.title           = view_title(view, drive);
     explorer_config.mode            = (view == VIEW_CD_FOLDER) ? OsdExplorerMode::Directory : OsdExplorerMode::File;
     explorer_config.extension_globs = exts_for_view(view);
     explorer_config.initial_path    = initial;
+    explorer_config.recent          = recent_images(view, drive);
 
     explorer.Open(explorer_config);
     current_view = view;
+    view_drive   = drive;
 }
 
 static void
@@ -576,15 +655,19 @@ remember_path(const char *path)
     config_save();
 }
 
-static void run_action(OsdAction action, OsdView view, bool *close_osd)
+static void run_action(OsdAction action, OsdView view, int drive, bool *close_osd)
 {
     switch (action) {
-        case ACT_EJECT_FLOPPY:   floppy_eject(0);    return;
-        case ACT_EJECT_FLOPPY_B: floppy_eject(1);    return;
-        case ACT_EJECT_CD:       cdrom_eject(0);     return;
-        case ACT_EJECT_RDISK:    rdisk_eject(0);     return;
-        case ACT_EJECT_CART:     cartridge_eject(0); return;
-        case ACT_EJECT_MO:       mo_eject(0);        return;
+        case ACT_EJECT:
+            switch (view) {
+                case VIEW_FILE_FLOPPY: floppy_eject((uint8_t) drive);    break;
+                case VIEW_FILE_CD:     cdrom_eject((uint8_t) drive);     break;
+                case VIEW_FILE_RDISK:  rdisk_eject((uint8_t) drive);     break;
+                case VIEW_FILE_CART:   cartridge_eject((uint8_t) drive); break;
+                case VIEW_FILE_MO:     mo_eject((uint8_t) drive);        break;
+                default:               break;
+            }
+            return;
         case ACT_HARDRESET:      pc_reset_hard();    break;
         case ACT_FULLSCREEN:
             if (osd_host.toggle_fullscreen)
@@ -593,6 +676,10 @@ static void run_action(OsdAction action, OsdView view, bool *close_osd)
         case ACT_SEND_F12:
             if (osd_host.send_f12)
                 osd_host.send_f12();
+            break;
+        case ACT_SHEET:
+            if (osd_host.show_sheet)
+                osd_host.show_sheet();
             break;
         case ACT_EXIT:
             if (osd_host.request_exit)
@@ -605,7 +692,7 @@ static void run_action(OsdAction action, OsdView view, bool *close_osd)
                 log_scroll_pending = true;
                 current_view       = view;
             } else
-                open_browser(view);
+                open_browser(view, drive);
             return;
     }
     *close_osd = true;
@@ -656,9 +743,9 @@ static bool draw_menu(void)
 
     bool close_osd = false;
     if (enter)
-        run_action(rows[menu_sel].action, rows[menu_sel].view, &close_osd);
-    else if (del && rows[menu_sel].eject != ACT_NONE)
-        run_action(rows[menu_sel].eject, VIEW_MENU, &close_osd);
+        run_action(rows[menu_sel].action, rows[menu_sel].view, rows[menu_sel].drive, &close_osd);
+    else if (del && rows[menu_sel].loaded)
+        run_action(ACT_EJECT, rows[menu_sel].view, rows[menu_sel].drive, &close_osd);
 
     const ImGuiIO &io = ImGui::GetIO();
     begin_panel();
@@ -693,20 +780,19 @@ static bool draw_menu(void)
         const ImVec2 next = ImGui::GetCursorScreenPos();
         ImDrawList  *draw = ImGui::GetWindowDrawList();
         const float  y    = pos.y + (row_height - ImGui::GetTextLineHeight()) * 0.5f;
-        draw->AddText(ImVec2(pos.x + pad, y), ImGui::GetColorU32(ImGuiCol_Text), row.label.c_str());
+        draw->AddText(ImVec2(pos.x + pad, y), osd_core_row_color(i == menu_sel, false), row.label.c_str());
 
         bool ejected = false;
         if (!row.detail.empty()) {
             const float x     = pos.x + std::max(osd_core_scaled(44.0f),
                                                  ImGui::CalcTextSize(row.label.c_str()).x + pad * 2.0f);
-            const float right = pos.x + full - (row.eject != ACT_NONE ? row_height : pad);
-            const ImU32 color = ImGui::GetColorU32((row.eject != ACT_NONE || i == menu_sel) ? ImGuiCol_Text
-                                                                                           : ImGuiCol_TextDisabled);
+            const float right = pos.x + full - (row.loaded ? row_height : pad);
+            const ImU32 color = osd_core_row_color(i == menu_sel, !row.loaded);
             draw->PushClipRect(ImVec2(x, pos.y), ImVec2(right, pos.y + row_height), true);
             draw->AddText(ImVec2(x, y), color, row.detail.c_str());
             draw->PopClipRect();
 
-            if (row.eject != ACT_NONE) {
+            if (row.loaded) {
                 ImGui::SetCursorScreenPos(ImVec2(pos.x + full - row_height, pos.y));
                 ejected = ImGui::Button("\xc3\x97", ImVec2(row_height, row_height));
                 ImGui::SetCursorScreenPos(next);
@@ -716,10 +802,10 @@ static bool draw_menu(void)
         ImGui::PopID();
 
         if (ejected)
-            run_action(row.eject, VIEW_MENU, &close_osd);
+            run_action(ACT_EJECT, row.view, row.drive, &close_osd);
         else if (clicked) {
             menu_sel = i;
-            run_action(row.action, row.view, &close_osd);
+            run_action(row.action, row.view, row.drive, &close_osd);
         }
     }
 

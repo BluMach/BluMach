@@ -51,13 +51,16 @@ extern int          is_dynarec_active(void);
 #include <QTimer>
 #include <QStatusBar>
 #include <QMenu>
+#include <QFileInfo>
 #include <QScreen>
+#include <QStyle>
 
 #include "qt_mediamenu.hpp"
 #include "qt_mainwindow.hpp"
 #include "qt_soundgain.hpp"
 #include "qt_preferences.hpp"
 #include "qt_iconindicators.hpp"
+#include "qt_blumach_theme.hpp"
 
 #include <array>
 
@@ -324,36 +327,36 @@ struct MachineStatus::States {
 
     States(QObject *parent)
     {
-        pixmaps.cartridge.load(QIcon(":/settings/qt/icons/cartridge.ico"));
-        pixmaps.cassette.load(QIcon(":/settings/qt/icons/cassette.ico"));
-        pixmaps.floppy_disabled.normal                  = QIcon(":/settings/qt/icons/floppy_disabled.ico").pixmap(pixmap_size);
+        pixmaps.cartridge.load(BluMachTheme::icon(BluMachTheme::Glyph::Cartridge));
+        pixmaps.cassette.load(BluMachTheme::icon(BluMachTheme::Glyph::Cassette));
+        pixmaps.floppy_disabled.normal                  = BluMachTheme::icon(BluMachTheme::Glyph::Floppy35).pixmap(pixmap_size, QIcon::Disabled);
         pixmaps.floppy_disabled.active                  = pixmaps.floppy_disabled.normal;
         pixmaps.floppy_disabled.read_write_active       = pixmaps.floppy_disabled.normal;
         pixmaps.floppy_disabled.empty                   = pixmaps.floppy_disabled.normal;
         pixmaps.floppy_disabled.empty_active            = pixmaps.floppy_disabled.normal;
         pixmaps.floppy_disabled.empty_write_active      = pixmaps.floppy_disabled.normal;
         pixmaps.floppy_disabled.empty_read_write_active = pixmaps.floppy_disabled.normal;
-        pixmaps.floppy_525.load(QIcon(":/settings/qt/icons/floppy_525.ico"));
-        pixmaps.floppy_35.load(QIcon(":/settings/qt/icons/floppy_35.ico"));
-        pixmaps.cdrom.load(QIcon(":/settings/qt/icons/cdrom.ico"));
-        pixmaps.dvdrom.load(QIcon(":/settings/qt/icons/dvdrom.ico"));
-        pixmaps.rdisk_disabled.normal                  = QIcon(":/settings/qt/icons/rdisk_disabled.ico").pixmap(pixmap_size);
+        pixmaps.floppy_525.load(BluMachTheme::icon(BluMachTheme::Glyph::Floppy525));
+        pixmaps.floppy_35.load(BluMachTheme::icon(BluMachTheme::Glyph::Floppy35));
+        pixmaps.cdrom.load(BluMachTheme::icon(BluMachTheme::Glyph::Disc));
+        pixmaps.dvdrom.load(BluMachTheme::icon(BluMachTheme::Glyph::Dvd));
+        pixmaps.rdisk_disabled.normal                  = BluMachTheme::icon(BluMachTheme::Glyph::Removable).pixmap(pixmap_size, QIcon::Disabled);
         pixmaps.rdisk_disabled.active                  = pixmaps.rdisk_disabled.normal;
         pixmaps.rdisk_disabled.read_write_active       = pixmaps.rdisk_disabled.normal;
         pixmaps.rdisk_disabled.empty                   = pixmaps.rdisk_disabled.normal;
         pixmaps.rdisk_disabled.empty_active            = pixmaps.rdisk_disabled.normal;
         pixmaps.rdisk_disabled.empty_write_active      = pixmaps.rdisk_disabled.normal;
         pixmaps.rdisk_disabled.empty_read_write_active = pixmaps.rdisk_disabled.normal;
-        pixmaps.rdisk.load(QIcon(":/settings/qt/icons/rdisk.ico"));
-        pixmaps.zip.load(QIcon(":/settings/qt/icons/zip.ico"));
-        pixmaps.jaz.load(QIcon(":/settings/qt/icons/jaz.ico"));
-        pixmaps.mo.load(QIcon(":/settings/qt/icons/mo.ico"));
-        pixmaps.tape.load(QIcon(":/settings/qt/icons/tape.ico"));
-        pixmaps.hd.load(QIcon(":/settings/qt/icons/hard_disk.ico"));
-        pixmaps.net.load(QIcon(":/settings/qt/icons/network.ico"));
-        pixmaps.sound.load(QIcon(":/settings/qt/icons/sound.ico"));
-        pixmaps.dynarec.normal                          = QIcon(":/menuicons/qt/icons/recompiler.ico").pixmap(pixmap_size);
-        pixmaps.dynarec.disabled                        = QIcon(":/menuicons/qt/icons/interpreter.ico").pixmap(pixmap_size);
+        pixmaps.rdisk.load(BluMachTheme::icon(BluMachTheme::Glyph::Removable));
+        pixmaps.zip.load(BluMachTheme::icon(BluMachTheme::Glyph::Removable));
+        pixmaps.jaz.load(BluMachTheme::icon(BluMachTheme::Glyph::Removable));
+        pixmaps.mo.load(BluMachTheme::icon(BluMachTheme::Glyph::Optical));
+        pixmaps.tape.load(BluMachTheme::icon(BluMachTheme::Glyph::Tape));
+        pixmaps.hd.load(BluMachTheme::icon(BluMachTheme::Glyph::HardDisk));
+        pixmaps.net.load(BluMachTheme::icon(BluMachTheme::Glyph::Network));
+        pixmaps.sound.load(BluMachTheme::icon(BluMachTheme::Glyph::Sound));
+        pixmaps.dynarec.normal                          = BluMachTheme::icon(BluMachTheme::Glyph::Chip).pixmap(pixmap_size);
+        pixmaps.dynarec.disabled                        = BluMachTheme::icon(BluMachTheme::Glyph::Chip).pixmap(pixmap_size, QIcon::Disabled);
 
         cartridge[0].pixmaps = &pixmaps.cartridge;
         cartridge[1].pixmaps = &pixmaps.cartridge;
@@ -384,6 +387,24 @@ struct MachineStatus::States {
     std::array<StateEmpty, 2>                  cartridge;
     StateEmptyActive                           cassette;
     std::array<StateEmptyActive, FDD_NUM>      fdd;
+    std::array<std::unique_ptr<ClickableLabel>, FDD_NUM> fddName;
+
+    void updateFloppyName(int i)
+    {
+        QLabel *label = fddName[i].get();
+        if (!label)
+            return;
+
+        QString path = QString::fromUtf8(floppyfns[i]);
+        if (path.startsWith(QStringLiteral("wp://")))
+            path.remove(0, 5);
+        const QString name = path.isEmpty() ? MachineStatus::tr("(empty)") : QFileInfo(path).fileName();
+        const QString text = QStringLiteral("%1: %2").arg(QChar('A' + i)).arg(name);
+        label->setText(label->fontMetrics().elidedText(text, Qt::ElideMiddle, 200));
+        label->setProperty("empty", path.isEmpty());
+        label->style()->unpolish(label);
+        label->style()->polish(label);
+    }
     std::array<StateEmptyActive, CDROM_NUM>    cdrom;
     std::array<StateEmptyActive, RDISK_NUM>    rdisk;
     std::array<StateEmptyActive, MO_NUM>       mo;
@@ -568,6 +589,7 @@ MachineStatus::refreshEmptyIcons()
     for (size_t i = 0; i < FDD_NUM; ++i) {
         d->fdd[i].setEmpty(machine_status.fdd[i].empty);
         d->fdd[i].setWriteProtected(machine_status.fdd[i].write_prot);
+        d->updateFloppyName(i);
     }
     for (size_t i = 0; i < CDROM_NUM; ++i)
         d->cdrom[i].setEmpty(machine_status.cdrom[i].empty);
@@ -728,6 +750,8 @@ MachineStatus::refresh(QStatusBar *sbar)
     }
     for (size_t i = 0; i < FDD_NUM; ++i) {
         sbar->removeWidget(d->fdd[i].label.get());
+        sbar->removeWidget(d->fddName[i].get());
+        d->fddName[i].reset();
     }
     for (size_t i = 0; i < CDROM_NUM; i++) {
         sbar->removeWidget(d->cdrom[i].label.get());
@@ -816,6 +840,19 @@ MachineStatus::refresh(QStatusBar *sbar)
         d->fdd[i].label->setToolTip(MediaMenu::ptr->floppyMenus[i]->toolTip());
         d->fdd[i].label->setAcceptDrops(true);
         sbar->addWidget(d->fdd[i].label.get());
+
+        d->fddName[i] = std::make_unique<ClickableLabel>();
+        d->fddName[i]->setProperty("mediaName", true);
+        d->updateFloppyName(i);
+        connect(d->fddName[i].get(), &ClickableLabel::clicked, [i](QPoint pos) {
+            MediaMenu::ptr->floppyMenus[i]->popup(pos - QPoint(0, MediaMenu::ptr->floppyMenus[i]->sizeHint().height()));
+        });
+        connect(d->fddName[i].get(), &ClickableLabel::dropped, [i](QString str) {
+            MediaMenu::ptr->floppyMount(i, str, false);
+        });
+        d->fddName[i]->setToolTip(MediaMenu::ptr->floppyMenus[i]->toolTip());
+        d->fddName[i]->setAcceptDrops(true);
+        sbar->addWidget(d->fddName[i].get());
     });
 
     iterateCDROM([this, sbar](int i) {
@@ -1098,6 +1135,10 @@ MachineStatus::updateTip(int tag)
         case SB_FLOPPY:
             if (d->fdd[item].label && MediaMenu::ptr->floppyMenus[item])
                 d->fdd[item].label->setToolTip(MediaMenu::ptr->floppyMenus[item]->toolTip());
+            if (d->fddName[item] && MediaMenu::ptr->floppyMenus[item]) {
+                d->fddName[item]->setToolTip(MediaMenu::ptr->floppyMenus[item]->toolTip());
+                d->updateFloppyName(item);
+            }
             break;
         case SB_CDROM:
             if (d->cdrom[item].label && MediaMenu::ptr->cdromMenus[item])

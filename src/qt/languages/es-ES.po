@@ -3590,11 +3590,11 @@ msgstr "Registro de eventos"
 msgid "Enter: choose   Del: eject   Esc: close"
 msgstr "Intro: elegir   Supr: expulsar   Esc: cerrar"
 
-msgid "Select Floppy Image for A:"
-msgstr "Elegir disquete para A:"
+msgid "Select Floppy Image for %c:"
+msgstr "Elegir disquete para %c:"
 
-msgid "Select Floppy Image for B:"
-msgstr "Elegir disquete para B:"
+msgid "RECENT"
+msgstr "RECIENTES"
 
 msgid "Select CD-ROM Image"
 msgstr "Elegir imagen de CD-ROM"
@@ -3623,5 +3623,23 @@ msgstr "Equipo"
 msgid "Mount this folder"
 msgstr "Montar esta carpeta"
 
-msgid "Enter: choose   Left: up   Tab: all files   Esc: back"
-msgstr "Intro: elegir   ←: subir   Tab: todos   Esc: volver"
+msgid "Enter: choose   Left: up   A-Z: jump   Tab: all files   Esc: back"
+msgstr "Intro: elegir   ←: subir   A-Z: saltar   Tab: todos   Esc: volver"
+
+msgid "Machine sheet"
+msgstr "Ficha del equipo"
+
+msgid "Sheet"
+msgstr "Ficha"
+
+msgid "Family"
+msgstr "Familia"
+
+msgid "This machine has no sheet in the catalogue."
+msgstr "Este equipo no tiene ficha en el catálogo."
+
+msgid "Several catalogue sheets share this board:"
+msgstr "Varias fichas del catálogo comparten esta placa:"
+
+msgid "FOLDER"
+msgstr "CARPETA"

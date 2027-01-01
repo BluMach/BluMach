@@ -65,6 +65,31 @@ std::string folder_label(const fs::path &path)
     return path.empty() ? std::string(osd_core_tr("Computer")) : path.generic_string();
 }
 
+/* Seconds without typing after which the jump prefix starts again. */
+const double kTypeTimeout = 1.0;
+
+void append_utf8(std::string &text, unsigned int c)
+{
+    if (c < 0x80) {
+        text += (char) c;
+    } else if (c < 0x800) {
+        text += (char) (0xc0 | (c >> 6));
+        text += (char) (0x80 | (c & 0x3f));
+    } else {
+        text += (char) (0xe0 | (c >> 12));
+        text += (char) (0x80 | ((c >> 6) & 0x3f));
+        text += (char) (0x80 | (c & 0x3f));
+    }
+}
+
+void remove_last_utf8(std::string &text)
+{
+    while (!text.empty() && ((unsigned char) text.back() & 0xc0) == 0x80)
+        text.pop_back();
+    if (!text.empty())
+        text.pop_back();
+}
+
 } // namespace
 
 void
@@ -97,6 +122,22 @@ OsdExplorer::Enter(const fs::path &path, const std::string &select)
 {
     current_path_ = path;
     entries_.clear();
+    typed_.clear();
+
+    if (config_.mode == OsdExplorerMode::File) {
+        for (const std::string &recent : config_.recent) {
+            std::error_code error;
+            const fs::path  file(recent);
+            const fs::file_status status = fs::status(file, error);
+            if (error || !fs::exists(status) || fs::is_directory(status))
+                continue;
+            Entry entry { EntryKind::File, file.filename().string(), file, {} };
+            if (entries_.empty())
+                entry.heading = osd_core_tr("RECENT");
+            entries_.push_back(entry);
+        }
+    }
+    first_in_folder_ = static_cast<int>(entries_.size());
 
     std::vector<Entry> directories;
     std::vector<Entry> files;
@@ -155,8 +196,11 @@ OsdExplorer::Enter(const fs::path &path, const std::string &select)
     entries_.insert(entries_.end(), directories.begin(), directories.end());
     entries_.insert(entries_.end(), files.begin(), files.end());
 
-    selection_ = 0;
-    for (int index = 0; index < static_cast<int>(entries_.size()); index++) {
+    if (first_in_folder_ > 0 && first_in_folder_ < static_cast<int>(entries_.size()))
+        entries_[first_in_folder_].heading = osd_core_tr("FOLDER");
+
+    selection_ = std::min(first_in_folder_, std::max(0, static_cast<int>(entries_.size()) - 1));
+    for (int index = first_in_folder_; index < static_cast<int>(entries_.size()); index++) {
         const std::string &name = entries_[index].name;
         if (!select.empty() && (name == select || name == select + '/')) {
             selection_ = index;
@@ -178,6 +222,28 @@ OsdExplorer::GoUp()
     const bool        is_root = current_path_ == current_path_.parent_path();
     const std::string child   = is_root ? current_path_.generic_string().substr(0, 2) : current_path_.filename().string();
     Enter(is_root ? fs::path() : current_path_.parent_path(), child);
+}
+
+void
+OsdExplorer::Type(unsigned int character)
+{
+    const double now = ImGui::GetTime();
+    if (now - typed_time_ > kTypeTimeout)
+        typed_.clear();
+    typed_time_ = now;
+
+    const std::string before = typed_;
+    append_utf8(typed_, character);
+    for (int index = first_in_folder_; index < static_cast<int>(entries_.size()); index++) {
+        const Entry &entry = entries_[index];
+        if (entry.kind != EntryKind::Accept && entry.kind != EntryKind::Parent
+            && !strncasecmp(entry.name.c_str(), typed_.c_str(), typed_.size())) {
+            selection_ = index;
+            return;
+        }
+    }
+    /* Nothing starts like that: keep what did match. */
+    typed_ = before;
 }
 
 OsdExplorerResult
@@ -202,6 +268,12 @@ OsdExplorer::Draw()
         selection_ = 0;
     if (ImGui::IsKeyPressed(ImGuiKey_End, false))
         selection_ = count - 1;
+    const ImGuiIO &input = ImGui::GetIO();
+    for (int index = 0; index < input.InputQueueCharacters.Size; index++)
+        if (input.InputQueueCharacters[index] >= 0x20 && input.InputQueueCharacters[index] != 0x7f)
+            Type(input.InputQueueCharacters[index]);
+    const bool typing = !typed_.empty() && ImGui::GetTime() - typed_time_ <= kTypeTimeout;
+
     selection_ = std::max(0, std::min(selection_, count - 1));
     if (selection_ != old)
         scroll_pending_ = true;
@@ -210,8 +282,10 @@ OsdExplorer::Draw()
     ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
     ImGui::TextWrapped("%s", folder_label(current_path_).c_str());
     ImGui::PopStyleColor();
+    if (typing)
+        ImGui::Text("\xc2\xbb %s", typed_.c_str());
 
-    const char *hint   = osd_core_tr("Enter: choose   Left: up   Tab: all files   Esc: back");
+    const char *hint   = osd_core_tr("Enter: choose   Left: up   A-Z: jump   Tab: all files   Esc: back");
     const float footer = ImGui::CalcTextSize(hint, nullptr, false, ImGui::GetContentRegionAvail().x).y
                        + ImGui::GetStyle().ItemSpacing.y * 2.0f;
 
@@ -220,6 +294,11 @@ OsdExplorer::Draw()
     ImGui::BeginChild("##entries", ImVec2(0.0f, -footer), ImGuiChildFlags_None, ImGuiWindowFlags_NoNav);
     const ImGuiIO &io = ImGui::GetIO();
     for (int index = 0; index < count; index++) {
+        if (!entries_[index].heading.empty()) {
+            if (index > 0)
+                ImGui::Dummy(ImVec2(0.0f, osd_core_scaled(4.0f)));
+            ImGui::TextDisabled("%s", entries_[index].heading.c_str());
+        }
         ImGui::PushID(index);
         if (ImGui::Selectable("##entry", index == selection_))
             activated = index;
@@ -228,7 +307,9 @@ OsdExplorer::Draw()
         if (scroll_pending_ && index == selection_)
             ImGui::SetScrollHereY();
         ImGui::SameLine(osd_core_scaled(8.0f));
+        ImGui::PushStyleColor(ImGuiCol_Text, osd_core_row_color(index == selection_, false));
         ImGui::TextUnformatted(entries_[index].name.c_str());
+        ImGui::PopStyleColor();
         ImGui::PopID();
     }
     if (count == 0)
@@ -240,7 +321,10 @@ OsdExplorer::Draw()
     ImGui::TextWrapped("%s", hint);
     ImGui::PopStyleColor();
 
-    if (ImGui::IsKeyPressed(ImGuiKey_LeftArrow, false) || ImGui::IsKeyPressed(ImGuiKey_Backspace, false)) {
+    if (typing && ImGui::IsKeyPressed(ImGuiKey_Backspace, true)) {
+        remove_last_utf8(typed_);
+        typed_time_ = ImGui::GetTime();
+    } else if (ImGui::IsKeyPressed(ImGuiKey_LeftArrow, false) || ImGui::IsKeyPressed(ImGuiKey_Backspace, false)) {
         GoUp();
     } else if (ImGui::IsKeyPressed(ImGuiKey_Tab, false) && config_.mode == OsdExplorerMode::File) {
         show_all_files_ = !show_all_files_;
