@@ -38,6 +38,7 @@
 #include <86box/fdd.h>
 #include <86box/fdd_tape.h>
 #include <86box/fdc.h>
+#include <86box/fdc_scan.h>
 #include <86box/fdc_ext.h>
 #include <86box/plat_fallthrough.h>
 #include <86box/plat_unused.h>
@@ -241,6 +242,17 @@ fdc_get_compare_condition(fdc_t *fdc)
         case 0x1D:
             return 2;
     }
+}
+
+/* TC ends a SCAN after the byte in process. With the FIFO in use, TC comes
+   while it is being filled, so the bytes still queued are compared first. */
+int
+fdc_scan_data_ended(fdc_t *fdc)
+{
+    if (fdc->fifo && (fdc->tfifo >= 1) && !fifo_get_empty(fdc->fifo_p))
+        return 0;
+
+    return fdc->tc;
 }
 
 int
@@ -1322,6 +1334,7 @@ fdc_write(uint16_t addr, uint8_t val, void *priv)
                                     fdc_noidam(fdc);
                                     return;
                                 }
+                                fdc->scan_result = FDC_SCAN_NOT_MET;
                                 fdd_comparesector(real_drive(fdc, fdc->drive), fdc->sector, fdc->params[1], fdc->head, fdc->rate, fdc->params[4]);
                                 break;
                             case 0x16: /* Verify */
@@ -1759,10 +1772,8 @@ fdc_poll_common_finish(fdc_t *fdc, int compare, int st5)
         fdc->wrong_am = 0;
     }
     if (compare == 1) {
-        if (!fdc->satisfying_sectors)
-            fdc->res[6] |= 4;
-        else if (fdc->satisfying_sectors == (fdc->params[5] << ((fdc->command & 80) ? 1 : 0)))
-            fdc->res[6] |= 8;
+        /* SN and SH describe the last sector compared. */
+        fdc->res[6] |= fdc_scan_st2(fdc->scan_result);
     } else if (compare == 2) {
         if (fdc->satisfying_sectors & 1)
             fdc->res[5] |= 0x20;
@@ -1936,6 +1947,14 @@ fdc_callback(void *priv)
                 fdc_poll_readwrite_finish(fdc, compare);
                 return;
             }
+            if (compare && ((fdc->scan_result != FDC_SCAN_NOT_MET) ||
+                            (fdc->wrong_am && !(fdc->deleted & 0x20)))) {
+                /* The command ends on the first sector that meets the
+                   condition; a deleted sector without SK is taken as the
+                   last one of the cylinder. */
+                fdc_poll_readwrite_finish(fdc, compare);
+                return;
+            }
             if ((fdc->interrupt == 0x16) && (fdc->params[0] & 0x80)) {
                 /* VERIFY command, EC set */
                 fdc->sc--;
@@ -1989,7 +2008,9 @@ fdc_callback(void *priv)
                         return;
                     }
                 }
-            } else if (fdc->sector < fdc->params[5])
+            } else if (compare)
+                fdc->sector += fdc->params[7]; /* STP */
+            else if (fdc->sector < fdc->params[5])
                 fdc->sector++;
             else if (fdc->params[5] == 0)
                 fdc->sector++;
@@ -2028,6 +2049,7 @@ fdc_callback(void *priv)
                 case 0x11:
                 case 0x19:
                 case 0x1D:
+                    fdc->scan_result = FDC_SCAN_NOT_MET;
                     fdd_comparesector(real_drive(fdc, fdc->drive), fdc->sector, fdc->rw_track, fdc->head, fdc->rate, fdc->params[4]);
                     if ((fdc->flags & FDC_FLAG_PCJR) || !fdc->dma)
                         fdc->stat = 0xb0;
@@ -2316,11 +2338,10 @@ fdc_track_finishread(fdc_t *fdc, int condition)
 }
 
 void
-fdc_sector_finishcompare(fdc_t *fdc, int satisfying)
+fdc_sector_finishcompare(fdc_t *fdc, int result)
 {
     fdc->stat = 0x10;
-    if (satisfying)
-        fdc->satisfying_sectors++;
+    fdc->scan_result = result;
     fdc_callback(fdc);
 }
 

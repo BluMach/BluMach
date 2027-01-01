@@ -15,6 +15,8 @@
  *
  *          Copyright 2016-2019 Miran Grca.
  *          Copyright 2018-2019 Fred N. van Kempen.
+ *
+ *          BluMach modifications: rtzor, Project BluMach, 2026.
  */
 #include <stdint.h>
 #include <stdio.h>
@@ -34,6 +36,7 @@
 #include <86box/ui.h>
 #include <86box/fdd.h>
 #include <86box/fdc.h>
+#include <86box/fdc_scan.h>
 #include <86box/fdd_86f.h>
 #ifdef D86F_COMPRESS
 #    include <lzf.h>
@@ -188,7 +191,7 @@ typedef struct d86f_t {
     uint8_t   id_found;
     uint16_t  version;
     uint16_t  disk_flags;
-    uint16_t  satisfying_bytes;
+    uint8_t   scan_flags; /* FDC_SCAN_DRIVE_* */
     uint16_t  turbo_pos;
     uint16_t  cur_track;
     uint16_t  format_id_count;
@@ -853,7 +856,8 @@ d86f_get_data_len(int drive)
 
     if (dev->req_sector.id.n)
         ret = (uint32_t) 128 << dev->req_sector.id.n;
-    else if ((i = fdc_get_dtl(d86f_fdc)) < 128)
+    else if ((dev->state != STATE_11_SCAN_DATA) && /* The last SCAN parameter is STP, not DTL. */
+             ((i = fdc_get_dtl(d86f_fdc)) < 128))
         ret = i;
 
     return ret;
@@ -1338,8 +1342,6 @@ d86f_find_address_mark_fm(int drive, int side, find_t *find, uint16_t req_am,
             dev->state                                                                               = STATE_IDLE;
             if (dev->state == STATE_02_READ_DATA)
                 fdc_track_finishread(d86f_fdc, dev->error_condition);
-            else if (dev->state == STATE_11_SCAN_DATA)
-                fdc_sector_finishcompare(d86f_fdc, (dev->satisfying_bytes == ((128 << ((uint32_t) dev->last_sector.id.n)) - 1)) ? 1 : 0);
             else
                 fdc_sector_finishread(d86f_fdc);
         } else {
@@ -1428,8 +1430,6 @@ d86f_find_address_mark_mfm(int drive, int side, find_t *find, uint16_t req_am, u
                 dev->state                                                                               = STATE_IDLE;
                 if (dev->state == STATE_02_READ_DATA)
                     fdc_track_finishread(d86f_fdc, dev->error_condition);
-                else if (dev->state == STATE_11_SCAN_DATA)
-                    fdc_sector_finishcompare(d86f_fdc, (dev->satisfying_bytes == ((128 << ((uint32_t) dev->last_sector.id.n)) - 1)) ? 1 : 0);
                 else
                     fdc_sector_finishread(d86f_fdc);
             } else {
@@ -1608,25 +1608,7 @@ d86f_compare_byte(int drive, uint8_t received_byte, uint8_t disk_byte)
 {
     d86f_t *dev = d86f[drive];
 
-    switch (fdc_get_compare_condition(d86f_fdc)) {
-        case 0: /* SCAN EQUAL */
-            if ((received_byte == disk_byte) || (received_byte == 0xFF))
-                dev->satisfying_bytes++;
-            break;
-
-        case 1: /* SCAN LOW OR EQUAL */
-            if ((received_byte <= disk_byte) || (received_byte == 0xFF))
-                dev->satisfying_bytes++;
-            break;
-
-        case 2: /* SCAN HIGH OR EQUAL */
-            if ((received_byte >= disk_byte) || (received_byte == 0xFF))
-                dev->satisfying_bytes++;
-            break;
-
-        default:
-            break;
-    }
+    dev->scan_flags = fdc_scan_compare(dev->scan_flags, received_byte, disk_byte);
 }
 
 /* State 4: Read sector data and CRC*/
@@ -1660,8 +1642,10 @@ d86f_read_sector_data(int drive, int side)
                 }
                 if (dev->state == STATE_11_SCAN_DATA) {
                     /* Scan/compare command. */
-                    recv_data = d86f_get_data(drive, 0);
-                    d86f_compare_byte(drive, recv_data, data);
+                    if (!fdc_scan_data_ended(d86f_fdc)) {
+                        recv_data = d86f_get_data(drive, 0);
+                        d86f_compare_byte(drive, recv_data, data);
+                    }
                 } else {
                     if (dev->data_find.bytes_obtained < d86f_get_data_len(drive)) {
                         if (dev->state != STATE_16_VERIFY_DATA) {
@@ -1699,11 +1683,10 @@ d86f_read_sector_data(int drive, int side)
                     d86f_log("86F: Data CRC OK: %04X == %04X (%08X)\n", dev->track_crc.word, dev->calc_crc.word, dev->last_sector.dword);
                     dev->data_find.sync_marks = dev->data_find.bits_obtained = dev->data_find.bytes_obtained = 0;
                     dev->error_condition                                                                     = 0;
+                    const int scanning = (dev->state == STATE_11_SCAN_DATA);
                     dev->state                                                                               = STATE_IDLE;
-                    if (dev->state == STATE_02_READ_DATA)
-                        fdc_track_finishread(d86f_fdc, dev->error_condition);
-                    else if (dev->state == STATE_11_SCAN_DATA)
-                        fdc_sector_finishcompare(d86f_fdc, (dev->satisfying_bytes == ((128 << ((uint32_t) dev->last_sector.id.n)) - 1)) ? 1 : 0);
+                    if (scanning)
+                        fdc_sector_finishcompare(d86f_fdc, fdc_scan_result(fdc_get_compare_condition(d86f_fdc), dev->scan_flags));
                     else
                         fdc_sector_finishread(d86f_fdc);
                 }
@@ -2248,8 +2231,10 @@ d86f_turbo_read(int drive, int side)
 
     if (dev->state == STATE_11_SCAN_DATA) {
         /* Scan/compare command. */
-        recv_data = d86f_get_data(drive, 0);
-        d86f_compare_byte(drive, recv_data, dat);
+        if (!fdc_scan_data_ended(d86f_fdc)) {
+            recv_data = d86f_get_data(drive, 0);
+            d86f_compare_byte(drive, recv_data, dat);
+        }
     } else {
         if (dev->turbo_pos < (128UL << dev->req_sector.id.n)) {
             if (dev->state != STATE_16_VERIFY_DATA) {
@@ -2285,9 +2270,10 @@ d86f_turbo_read(int drive, int side)
             d86f_log("86F: Data CRC OK in turbo mode\n");
 #endif
             dev->error_condition = 0;
+            const int scanning = (dev->state == STATE_11_SCAN_DATA);
             dev->state           = STATE_IDLE;
-            if (dev->state == STATE_11_SCAN_DATA)
-                fdc_sector_finishcompare(d86f_fdc, (dev->satisfying_bytes == ((128 << ((uint32_t) dev->last_sector.id.n)) - 1)) ? 1 : 0);
+            if (scanning)
+                fdc_sector_finishcompare(d86f_fdc, fdc_scan_result(fdc_get_compare_condition(d86f_fdc), dev->scan_flags));
             else
                 fdc_sector_finishread(d86f_fdc);
         }
@@ -3334,7 +3320,7 @@ d86f_common_command(int drive, int sector, int track, int side, UNUSED(int rate)
 
     dev->id_find.sync_marks = dev->id_find.bits_obtained = dev->id_find.bytes_obtained = 0;
     dev->data_find.sync_marks = dev->data_find.bits_obtained = dev->data_find.bytes_obtained = 0;
-    dev->index_count = dev->error_condition = dev->satisfying_bytes = 0;
+    dev->index_count = dev->error_condition = dev->scan_flags = 0;
     dev->id_found                                                   = 0;
     dev->dma_over                                                   = 0;
 
@@ -3423,7 +3409,7 @@ d86f_readaddress(int drive, UNUSED(int side), UNUSED(int rate))
 
     dev->id_find.sync_marks = dev->id_find.bits_obtained = dev->id_find.bytes_obtained = 0;
     dev->data_find.sync_marks = dev->data_find.bits_obtained = dev->data_find.bytes_obtained = 0;
-    dev->index_count = dev->error_condition = dev->satisfying_bytes = 0;
+    dev->index_count = dev->error_condition = dev->scan_flags = 0;
     dev->id_found                                                   = 0;
     dev->dma_over                                                   = 0;
 
@@ -3532,7 +3518,7 @@ d86f_common_format(int drive, int side, UNUSED(int rate), uint8_t fill, int prox
 
     dev->id_find.sync_marks = dev->id_find.bits_obtained = dev->id_find.bytes_obtained = 0;
     dev->data_find.sync_marks = dev->data_find.bits_obtained = dev->data_find.bytes_obtained = 0;
-    dev->index_count = dev->error_condition = dev->satisfying_bytes = dev->sector_count = 0;
+    dev->index_count = dev->error_condition = dev->scan_flags = dev->sector_count = 0;
     dev->dma_over        = 0;
     dev->format_id_count = 0;
 
