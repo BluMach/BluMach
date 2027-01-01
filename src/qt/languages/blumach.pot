@@ -3464,3 +3464,69 @@ msgstr ""
 
 msgid "Luminance threshold (%)"
 msgstr ""
+
+msgid "DISKS"
+msgstr ""
+
+msgid "MACHINE"
+msgstr ""
+
+msgid "empty"
+msgstr ""
+
+msgid "Removable"
+msgstr ""
+
+msgid "Cartridge"
+msgstr ""
+
+msgid "Mount folder as CD"
+msgstr ""
+
+msgid "Full screen"
+msgstr ""
+
+msgid "Send F12"
+msgstr ""
+
+msgid "Event log"
+msgstr ""
+
+msgid "Enter: choose   Del: eject   Esc: close"
+msgstr ""
+
+msgid "Select Floppy Image for A:"
+msgstr ""
+
+msgid "Select Floppy Image for B:"
+msgstr ""
+
+msgid "Select CD-ROM Image"
+msgstr ""
+
+msgid "Select Removable Disk Image"
+msgstr ""
+
+msgid "Select Cartridge"
+msgstr ""
+
+msgid "Select MO Image"
+msgstr ""
+
+msgid "Mount Folder as CD-ROM"
+msgstr ""
+
+msgid "Select File"
+msgstr ""
+
+msgid "No entries found."
+msgstr ""
+
+msgid "Computer"
+msgstr ""
+
+msgid "Mount this folder"
+msgstr ""
+
+msgid "Enter: choose   Left: up   Tab: all files   Esc: back"
+msgstr ""

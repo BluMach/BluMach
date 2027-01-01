@@ -19,6 +19,8 @@
 #include <dirent.h>
 #include <mutex>
 #include <set>
+#include <string>
+#include <vector>
 #include <sys/stat.h>
 #include <utility>
 
@@ -40,6 +42,8 @@ extern "C"
 #include <86box/mo.h>
 #include <86box/cartridge.h>
 #include <86box/rom.h>
+#include <86box/ini.h>
+#include <86box/config.h>
 }
 #include <86box/plat.h>
 #include <86box/ui.h>
@@ -51,7 +55,7 @@ extern "C"
 /*  Constants                                                          */
 /* ------------------------------------------------------------------ */
 enum {
-    OSD_FONT_SIZE     = 13,
+    OSD_FONT_SIZE     = 16,
     OSD_FILE_CAPACITY = 512,
     OSD_PATH_CAPACITY = 1024,
     OSD_LOG_LINES     = 64,
@@ -81,13 +85,14 @@ enum OsdView {
 };
 
 static OsdView   current_view   = VIEW_MENU;
-static int       menu_sel       = -1;
+static int       menu_sel       = 0;
+static float     panel_progress = 0.0f;
 
 static OsdExplorer       explorer;
 static OsdExplorerConfig explorer_config;
 
 static char      osd_title[512] = "";
-static osd_host_t osd_host       = { nullptr, nullptr, nullptr };
+static osd_host_t osd_host       = {};
 static float      osd_layout_scale = 1.0f;
 static float      osd_font_raster_scale = 1.0f;
 static ImGuiStyle osd_style_base;
@@ -103,6 +108,11 @@ static std::mutex  log_mutex;
 static bool        log_scroll_pending = false;
 
 static void show_main_menu(void);
+
+static const char *tr_osd(const char *text)
+{
+    return osd_host.translate ? osd_host.translate(text) : text;
+}
 static bool focused_button(const char *label, bool focused);
 
 static float clamp_layout_scale(float scale)
@@ -179,6 +189,14 @@ osd_core_rebuild_default_font(int pixel_size)
     cfg.SizePixels  = (float) pixel_size;
 
     static const ImWchar glyph_ranges[] = { 0x0020, 0xffff, 0 }; // Will not be copied by AddFont* so keep in scope.
+    /* Latin, Greek, Cyrillic, punctuation and arrows. */
+    static const ImWchar ui_ranges[] = { 0x0020, 0x052f, 0x2010, 0x205e, 0x2190, 0x2193, 0 };
+    const char *ui_font = osd_host.ui_font ? osd_host.ui_font() : nullptr;
+    if (ui_font && io.Fonts->AddFontFromFileTTF(ui_font, (float) pixel_size, &cfg, ui_ranges)) {
+        osd_font_raster_scale = (float) pixel_size / (float) OSD_FONT_SIZE;
+        apply_layout_scale();
+        return;
+    }
     int ret = asset_getfile("assets/fonts/unifont-17.0.05.otf", font_cfg_fn, 4096);
     if (ret)
         io.Fonts->AddFontFromFileTTF(font_cfg_fn, (float)pixel_size, &cfg, glyph_ranges);
@@ -289,47 +307,54 @@ static void mount_path(const char *path)
 }
 
 /* ------------------------------------------------------------------ */
-/*  OSD theme: retro / CRT-inspired                                   */
+/*  OSD theme                                                          */
 /* ------------------------------------------------------------------ */
 void osd_core_setup_style(void)
 {
     osd_style_base      = ImGuiStyle();
     ImGuiStyle &s       = osd_style_base;
-    s.WindowRounding    = 2.0f;
-    s.FrameRounding     = 1.0f;
-    s.ScrollbarRounding = 1.0f;
-    s.GrabRounding      = 1.0f;
-    s.WindowBorderSize  = 1.0f;
-    s.FrameBorderSize   = 1.0f;
-    s.ItemSpacing       = ImVec2(6, 4);
-    s.WindowPadding     = ImVec2(8, 8);
-    s.FramePadding      = ImVec2(4, 2);
-    s.ScrollbarSize     = 10.0f;
+    s.WindowRounding    = 0.0f;
+    s.ChildRounding     = 6.0f;
+    s.FrameRounding     = 6.0f;
+    s.ScrollbarRounding = 6.0f;
+    s.GrabRounding      = 6.0f;
+    s.WindowBorderSize  = 0.0f;
+    s.FrameBorderSize   = 0.0f;
+    s.ItemSpacing       = ImVec2(8, 4);
+    s.WindowPadding     = ImVec2(14, 12);
+    s.FramePadding      = ImVec2(8, 4);
+    s.ScrollbarSize     = 8.0f;
+
+    const ImVec4 night  = ImVec4(0.055f, 0.075f, 0.125f, 0.97f);
+    const ImVec4 raised = ImVec4(0.110f, 0.145f, 0.220f, 1.00f);
+    const ImVec4 blue   = ImVec4(0.145f, 0.390f, 0.920f, 1.00f);
+    const ImVec4 bright = ImVec4(0.230f, 0.510f, 0.965f, 1.00f);
 
     ImVec4 *c = s.Colors;
-    c[ImGuiCol_WindowBg]             = ImVec4(0.04f, 0.05f, 0.10f, 0.92f);
-    c[ImGuiCol_ChildBg]              = ImVec4(0.04f, 0.05f, 0.10f, 0.92f);
-    c[ImGuiCol_Border]               = ImVec4(0.20f, 0.60f, 0.20f, 0.60f);
-    c[ImGuiCol_TitleBg]              = ImVec4(0.06f, 0.15f, 0.06f, 1.00f);
-    c[ImGuiCol_TitleBgActive]        = ImVec4(0.10f, 0.30f, 0.10f, 1.00f);
-    c[ImGuiCol_Header]               = ImVec4(0.10f, 0.30f, 0.10f, 0.80f);
-    c[ImGuiCol_HeaderHovered]        = ImVec4(0.15f, 0.50f, 0.15f, 0.80f);
-    c[ImGuiCol_HeaderActive]         = ImVec4(0.20f, 0.60f, 0.20f, 1.00f);
-    c[ImGuiCol_Button]               = ImVec4(0.10f, 0.25f, 0.10f, 0.80f);
-    c[ImGuiCol_ButtonHovered]        = ImVec4(0.15f, 0.45f, 0.15f, 1.00f);
-    c[ImGuiCol_ButtonActive]         = ImVec4(0.20f, 0.60f, 0.20f, 1.00f);
-    c[ImGuiCol_FrameBg]              = ImVec4(0.08f, 0.12f, 0.08f, 0.80f);
-    c[ImGuiCol_FrameBgHovered]       = ImVec4(0.12f, 0.20f, 0.12f, 0.80f);
-    c[ImGuiCol_FrameBgActive]        = ImVec4(0.15f, 0.30f, 0.15f, 1.00f);
-    c[ImGuiCol_ScrollbarBg]          = ImVec4(0.04f, 0.06f, 0.04f, 0.80f);
-    c[ImGuiCol_ScrollbarGrab]        = ImVec4(0.15f, 0.40f, 0.15f, 0.80f);
-    c[ImGuiCol_ScrollbarGrabHovered] = ImVec4(0.20f, 0.55f, 0.20f, 1.00f);
-    c[ImGuiCol_ScrollbarGrabActive]  = ImVec4(0.25f, 0.65f, 0.25f, 1.00f);
-    c[ImGuiCol_Text]                 = ImVec4(0.40f, 1.00f, 0.40f, 1.00f);
-    c[ImGuiCol_TextDisabled]         = ImVec4(0.25f, 0.50f, 0.25f, 1.00f);
-    c[ImGuiCol_Separator]            = ImVec4(0.15f, 0.40f, 0.15f, 0.60f);
-    c[ImGuiCol_PopupBg]              = ImVec4(0.05f, 0.08f, 0.05f, 0.95f);
-    c[ImGuiCol_NavHighlight]         = ImVec4(0.30f, 0.80f, 0.30f, 1.00f);
+    c[ImGuiCol_WindowBg]             = night;
+    c[ImGuiCol_ChildBg]              = ImVec4(0.0f, 0.0f, 0.0f, 0.0f);
+    c[ImGuiCol_PopupBg]              = night;
+    c[ImGuiCol_Border]               = raised;
+    c[ImGuiCol_TitleBg]              = raised;
+    c[ImGuiCol_TitleBgActive]        = raised;
+    c[ImGuiCol_Header]               = blue;
+    c[ImGuiCol_HeaderHovered]        = blue;
+    c[ImGuiCol_HeaderActive]         = bright;
+    c[ImGuiCol_Button]               = raised;
+    c[ImGuiCol_ButtonHovered]        = blue;
+    c[ImGuiCol_ButtonActive]         = bright;
+    c[ImGuiCol_FrameBg]              = raised;
+    c[ImGuiCol_FrameBgHovered]       = raised;
+    c[ImGuiCol_FrameBgActive]        = blue;
+    c[ImGuiCol_CheckMark]            = bright;
+    c[ImGuiCol_ScrollbarBg]          = ImVec4(0.0f, 0.0f, 0.0f, 0.0f);
+    c[ImGuiCol_ScrollbarGrab]        = raised;
+    c[ImGuiCol_ScrollbarGrabHovered] = blue;
+    c[ImGuiCol_ScrollbarGrabActive]  = bright;
+    c[ImGuiCol_Text]                 = ImVec4(0.945f, 0.960f, 0.985f, 1.00f);
+    c[ImGuiCol_TextDisabled]         = ImVec4(0.560f, 0.620f, 0.720f, 1.00f);
+    c[ImGuiCol_Separator]            = raised;
+    c[ImGuiCol_NavHighlight]         = bright;
 
     osd_style_ready = true;
     apply_layout_scale();
@@ -404,61 +429,70 @@ isFirstMoAvailable(void)
     return false;
 }
 
-static const MenuItem menu_items[] = {
-    { "Load Floppy A:...",        ACT_NONE,         VIEW_FILE_FLOPPY,   [] () -> bool { return fdd_get_type(0); }               },
-    { "Load Floppy B:...",        ACT_NONE,         VIEW_FILE_FLOPPY_B, [] () -> bool { return fdd_get_type(1); }               },
-    { "Load CD-ROM Image...",      ACT_NONE,         VIEW_FILE_CD,     isFirstCdromAvailable                                     },
-    { "Mount CD Folder (VISO)...", ACT_NONE,         VIEW_CD_FOLDER,   isFirstCdromAvailable                                     },
-    { "Load Removable Disk...",    ACT_NONE,         VIEW_FILE_RDISK,  isFirstRdiskAvailable                                     },
-    { "Load Cartridge...",         ACT_NONE,         VIEW_FILE_CART,   [] () -> bool { return machine_has_cartridge(machine); }  },
-    { "Load MO Image...",          ACT_NONE,         VIEW_FILE_MO,     isFirstMoAvailable                                        },
-    { nullptr, ACT_NONE, VIEW_MENU }, /* separator */
-    { "Eject Floppy A:",           ACT_EJECT_FLOPPY,   VIEW_MENU, [] () -> bool { return fdd_get_type(0) && floppyfns[0][0] != 0; } },
-    { "Eject Floppy B:",           ACT_EJECT_FLOPPY_B, VIEW_MENU, [] () -> bool { return fdd_get_type(1) && floppyfns[1][0] != 0; } },
-    { "Eject CD-ROM",              ACT_EJECT_CD,     VIEW_MENU, [] () -> bool { return isFirstCdromAvailable() && cdrom[0].image_path[0] != 0; }         },
-    { "Eject Removable Disk",      ACT_EJECT_RDISK,  VIEW_MENU, [] () -> bool { return isFirstRdiskAvailable() && rdisk_drives[0].image_path[0] != 0; }  },
-    { "Eject Cartridge",           ACT_EJECT_CART,   VIEW_MENU, [] () -> bool { return machine_has_cartridge(machine) && cart_fns[0][0] != 0; }          },
-    { "Eject MO",                  ACT_EJECT_MO,     VIEW_MENU, [] () -> bool { return isFirstMoAvailable() && mo_drives[0].image_path[0] != 0; }        },
-    { nullptr, ACT_NONE, VIEW_MENU }, /* separator */
-    { "Show Log",                  ACT_NONE,         VIEW_LOG,  [] () -> bool { return true; }  },
-    { nullptr, ACT_NONE, VIEW_MENU }, /* separator */
-    { "Send F12 to Machine",       ACT_SEND_F12,     VIEW_MENU, [] () -> bool { return true; }  },
-    { "Hard Reset",                ACT_HARDRESET,    VIEW_MENU, [] () -> bool { return true; }  },
-    { "Toggle Fullscreen",         ACT_FULLSCREEN,   VIEW_MENU, [] () -> bool { return true; }  },
-    { "Exit BluMach",              ACT_EXIT,         VIEW_MENU, [] () -> bool { return true; }  },
-    { nullptr, ACT_NONE, VIEW_MENU }, /* separator */
-    { "Close OSD",                 ACT_CLOSE_OSD,    VIEW_MENU, [] () -> bool { return true; }  },
+struct MenuRow {
+    const char *section; /* heading shown above this row, or nullptr */
+    std::string label;
+    std::string detail;  /* mounted image name, for media rows */
+    OsdAction   action;  /* ACT_NONE opens view */
+    OsdView     view;
+    OsdAction   eject;   /* ACT_NONE when there is nothing to eject */
 };
-static constexpr int MENU_COUNT = sizeof(menu_items) / sizeof(menu_items[0]);
 
-static int menu_find_selectable(int start, int step)
+static std::string
+media_name(const char *path)
 {
-    for (int i = start; i >= 0 && i < MENU_COUNT; i += step)
-        if (menu_items[i].label)
-            return i;
-    return -1;
+    const char *name = path;
+    for (const char *p = path; *p; p++)
+        if ((*p == '/' || *p == '\\') && p[1])
+            name = p + 1;
+    return name;
 }
 
-static int menu_first_selectable(void)
+static std::vector<MenuRow>
+build_rows(void)
 {
-    return menu_find_selectable(0, 1);
-}
+    std::vector<MenuRow> rows;
+    const char          *section = tr_osd("DISKS");
 
-static int menu_last_selectable(void)
-{
-    return menu_find_selectable(MENU_COUNT - 1, -1);
-}
+    auto media = [&](const char *label, const char *path, OsdView view, OsdAction eject) {
+        const bool loaded = path[0] != 0;
+        rows.push_back({ section, label, loaded ? media_name(path) : tr_osd("empty"), ACT_NONE, view,
+                         loaded ? eject : ACT_NONE });
+        section = nullptr;
+    };
+    auto item = [&](const char *label, OsdAction action, OsdView view) {
+        rows.push_back({ section, tr_osd(label), "", action, view, ACT_NONE });
+        section = nullptr;
+    };
 
-static void menu_normalize_selection(void)
-{
-    if (menu_sel < 0 || menu_sel >= MENU_COUNT || !menu_items[menu_sel].label)
-        menu_sel = menu_first_selectable();
+    if (fdd_get_type(0))
+        media("A:", floppyfns[0], VIEW_FILE_FLOPPY, ACT_EJECT_FLOPPY);
+    if (fdd_get_type(1))
+        media("B:", floppyfns[1], VIEW_FILE_FLOPPY_B, ACT_EJECT_FLOPPY_B);
+    if (isFirstCdromAvailable()) {
+        media("CD", cdrom[0].image_path, VIEW_FILE_CD, ACT_EJECT_CD);
+        item("Mount folder as CD", ACT_NONE, VIEW_CD_FOLDER);
+    }
+    if (isFirstRdiskAvailable())
+        media(tr_osd("Removable"), rdisk_drives[0].image_path, VIEW_FILE_RDISK, ACT_EJECT_RDISK);
+    if (machine_has_cartridge(machine))
+        media(tr_osd("Cartridge"), cart_fns[0], VIEW_FILE_CART, ACT_EJECT_CART);
+    if (isFirstMoAvailable())
+        media("MO", mo_drives[0].image_path, VIEW_FILE_MO, ACT_EJECT_MO);
+
+    section = tr_osd("MACHINE");
+    item("Full screen", ACT_FULLSCREEN, VIEW_MENU);
+    item("Send F12", ACT_SEND_F12, VIEW_MENU);
+    item("Hard reset", ACT_HARDRESET, VIEW_MENU);
+    item("Event log", ACT_NONE, VIEW_LOG);
+    item("Exit", ACT_EXIT, VIEW_MENU);
+
+    return rows;
 }
 
 static void show_main_menu(void)
 {
     current_view = VIEW_MENU;
-    menu_normalize_selection();
 }
 
 static const char *
@@ -466,140 +500,233 @@ view_title(OsdView v)
 {
     switch (v) {
         case VIEW_FILE_FLOPPY:
-            return "Select Floppy Image for A:";
+            return tr_osd("Select Floppy Image for A:");
         case VIEW_FILE_FLOPPY_B:
-            return "Select Floppy Image for B:";
+            return tr_osd("Select Floppy Image for B:");
         case VIEW_FILE_CD:
-            return "Select CD-ROM Image";
+            return tr_osd("Select CD-ROM Image");
         case VIEW_FILE_RDISK:
-            return "Select Removable Disk Image";
+            return tr_osd("Select Removable Disk Image");
         case VIEW_FILE_CART:
-            return "Select Cartridge";
+            return tr_osd("Select Cartridge");
         case VIEW_FILE_MO:
-            return "Select MO Image";
+            return tr_osd("Select MO Image");
         case VIEW_CD_FOLDER:
-            return "Mount Folder as CD-ROM";
+            return tr_osd("Mount Folder as CD-ROM");
         default:
-            return "Select File";
+            return tr_osd("Select File");
+    }
+}
+
+/* Configuration key holding the last image picked for each kind of media. */
+static const char *
+memory_key(OsdView v)
+{
+    switch (v) {
+        case VIEW_FILE_CD:    return "last_cd";
+        case VIEW_FILE_RDISK: return "last_removable";
+        case VIEW_FILE_CART:  return "last_cartridge";
+        case VIEW_FILE_MO:    return "last_mo";
+        case VIEW_CD_FOLDER:  return "last_cd_folder";
+        default:              return "last_floppy";
     }
 }
 
 static const char *
-view_accept_label(OsdView v)
+mounted_path(OsdView v)
 {
-    return (v == VIEW_CD_FOLDER) ? "Mount" : "Load";
+    switch (v) {
+        case VIEW_FILE_FLOPPY:   return floppyfns[0];
+        case VIEW_FILE_FLOPPY_B: return floppyfns[1];
+        case VIEW_FILE_CD:       return cdrom[0].image_path;
+        case VIEW_FILE_RDISK:    return rdisk_drives[0].image_path;
+        case VIEW_FILE_CART:     return cart_fns[0];
+        case VIEW_FILE_MO:       return mo_drives[0].image_path;
+        default:                 return "";
+    }
 }
 
 static void
 open_browser(OsdView view)
 {
+    static char section[] = "OSD";
+    static char initial[OSD_PATH_CAPACITY];
+
+    const char *path = mounted_path(view);
+    if (!path[0])
+        path = config_get_string(section, (char *) memory_key(view), (char *) "");
+    if (!strncmp(path, "wp://", 5))
+        path += 5;
+    snprintf(initial, sizeof(initial), "%s", path);
+
     explorer_config.title           = view_title(view);
-    explorer_config.accept_label    = view_accept_label(view);
     explorer_config.mode            = (view == VIEW_CD_FOLDER) ? OsdExplorerMode::Directory : OsdExplorerMode::File;
     explorer_config.extension_globs = exts_for_view(view);
-    explorer_config.initial_path    = nullptr;
+    explorer_config.initial_path    = initial;
 
     explorer.Open(explorer_config);
     current_view = view;
 }
 
-static void activate_menu_item(int idx, bool *close_osd)
+static void
+remember_path(const char *path)
 {
-    const MenuItem &mi = menu_items[idx];
+    static char section[] = "OSD";
+    config_set_string(section, (char *) memory_key(current_view), (char *) path);
+    config_save();
+}
 
-    switch (mi.action) {
-        case ACT_EJECT_FLOPPY: floppy_eject(0);    return;
-        case ACT_EJECT_FLOPPY_B: floppy_eject(1);  return;
-        case ACT_EJECT_CD:     cdrom_eject(0);     return;
-        case ACT_EJECT_RDISK:  rdisk_eject(0);     return;
-        case ACT_EJECT_CART:   cartridge_eject(0); return;
-        case ACT_EJECT_MO:     mo_eject(0);        return;
-        case ACT_HARDRESET:    pc_reset_hard();    *close_osd = true; return;
+static void run_action(OsdAction action, OsdView view, bool *close_osd)
+{
+    switch (action) {
+        case ACT_EJECT_FLOPPY:   floppy_eject(0);    return;
+        case ACT_EJECT_FLOPPY_B: floppy_eject(1);    return;
+        case ACT_EJECT_CD:       cdrom_eject(0);     return;
+        case ACT_EJECT_RDISK:    rdisk_eject(0);     return;
+        case ACT_EJECT_CART:     cartridge_eject(0); return;
+        case ACT_EJECT_MO:       mo_eject(0);        return;
+        case ACT_HARDRESET:      pc_reset_hard();    break;
         case ACT_FULLSCREEN:
             if (osd_host.toggle_fullscreen)
                 osd_host.toggle_fullscreen();
-            *close_osd = true;
-            return;
-        case ACT_EXIT:
-            if (osd_host.request_exit)
-                osd_host.request_exit();
-            *close_osd = true;
-            return;
+            break;
         case ACT_SEND_F12:
             if (osd_host.send_f12)
                 osd_host.send_f12();
-            *close_osd = true;
+            break;
+        case ACT_EXIT:
+            if (osd_host.request_exit)
+                osd_host.request_exit();
+            break;
+        case ACT_CLOSE_OSD:
+            break;
+        case ACT_NONE:
+            if (view == VIEW_LOG) {
+                log_scroll_pending = true;
+                current_view       = view;
+            } else
+                open_browser(view);
             return;
-        case ACT_CLOSE_OSD:    *close_osd = true;  return;
-        case ACT_NONE:         break;
     }
-
-    if (mi.view == VIEW_LOG)
-        log_scroll_pending = true;
-    else
-        open_browser(mi.view);
-
-    if (mi.view == VIEW_LOG)
-        current_view = mi.view;
+    *close_osd = true;
 }
 
 /* ------------------------------------------------------------------ */
-/*  Draw: Main menu                                                    */
+/*  Draw: Side panel                                                   */
 /* ------------------------------------------------------------------ */
+/* Window shared by the main menu and the file list. */
+static void begin_panel(void)
+{
+    const ImGuiIO &io = ImGui::GetIO();
+    panel_progress    = std::min(1.0f, panel_progress + io.DeltaTime / 0.15f);
+    const float eased = 1.0f - (1.0f - panel_progress) * (1.0f - panel_progress);
+    const float width = std::min(osd_core_scaled(300.0f), io.DisplaySize.x);
+
+    ImGui::GetBackgroundDrawList()->AddRectFilled(ImVec2(0.0f, 0.0f), io.DisplaySize,
+                                                  IM_COL32(0, 0, 0, (int) (110.0f * eased)));
+    ImGui::SetNextWindowPos(ImVec2(-width * (1.0f - eased), 0.0f), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(width, io.DisplaySize.y), ImGuiCond_Always);
+    ImGui::Begin("##blumach_panel", nullptr,
+                 ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
+                 ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoNav);
+}
+
 static bool draw_menu(void)
 {
+    const std::vector<MenuRow> rows  = build_rows();
+    const int                  count = (int) rows.size();
+
     const bool up    = ImGui::IsKeyPressed(ImGuiKey_UpArrow,     true);
     const bool down  = ImGui::IsKeyPressed(ImGuiKey_DownArrow,   true);
-    const bool home  = ImGui::IsKeyPressed(ImGuiKey_Home,        true);
-    const bool end   = ImGui::IsKeyPressed(ImGuiKey_End,         true);
+    const bool home  = ImGui::IsKeyPressed(ImGuiKey_Home,        false);
+    const bool end   = ImGui::IsKeyPressed(ImGuiKey_End,         false);
+    const bool del   = ImGui::IsKeyPressed(ImGuiKey_Delete,      false);
     const bool enter = ImGui::IsKeyPressed(ImGuiKey_Enter,       false)
                     || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false);
 
-    menu_normalize_selection();
+    if (up)
+        menu_sel--;
+    if (down)
+        menu_sel++;
+    if (home)
+        menu_sel = 0;
+    if (end)
+        menu_sel = count - 1;
+    menu_sel = (menu_sel + count) % count;
 
     bool close_osd = false;
-    if (up) {
-        const int prev = menu_find_selectable(menu_sel - 1, -1);
-        menu_sel = (prev >= 0) ? prev : menu_last_selectable();
-    }
-    if (down) {
-        const int next = menu_find_selectable(menu_sel + 1, 1);
-        menu_sel = (next >= 0) ? next : menu_first_selectable();
-    }
-    if (home)
-        menu_sel = menu_first_selectable();
-    if (end)
-        menu_sel = menu_last_selectable();
-    if (enter && menu_sel >= 0 && menu_items[menu_sel].is_enabled())
-        activate_menu_item(menu_sel, &close_osd);
+    if (enter)
+        run_action(rows[menu_sel].action, rows[menu_sel].view, &close_osd);
+    else if (del && rows[menu_sel].eject != ACT_NONE)
+        run_action(rows[menu_sel].eject, VIEW_MENU, &close_osd);
 
-    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(ImVec2(osd_core_scaled(320.0f), osd_core_scaled(0.0f)), ImGuiCond_Always);
+    const ImGuiIO &io = ImGui::GetIO();
+    begin_panel();
 
-    ImGui::Begin("BluMach OSD", nullptr,
-                 ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize |
-                 ImGuiWindowFlags_NoMove | ImGuiWindowFlags_AlwaysAutoResize |
-                 ImGuiWindowFlags_NoNav);
+    /* Machine names start with the CPU family in brackets. */
+    const char *name = machines[machine].name;
+    if (name[0] == '[' && std::strstr(name, "] "))
+        name = std::strstr(name, "] ") + 2;
+    ImGui::TextWrapped("%s", name);
+    ImGui::TextDisabled("%u KB RAM", (unsigned) mem_size);
 
-    /* Show window title (machine info) */
-    if (osd_title[0]) {
-        ImGui::TextDisabled("%s", osd_title);
-        ImGui::Separator();
-    }
-
-    for (int i = 0; i < MENU_COUNT; i++) {
-        const MenuItem &mi = menu_items[i];
-        if (!mi.label) {
-            ImGui::Separator();
-            continue;
+    const float row_height = ImGui::GetTextLineHeight() + osd_core_scaled(6.0f);
+    const float pad        = osd_core_scaled(8.0f);
+    for (int i = 0; i < count; i++) {
+        const MenuRow &row = rows[i];
+        if (row.section) {
+            ImGui::Dummy(ImVec2(0.0f, osd_core_scaled(4.0f)));
+            ImGui::TextDisabled("%s", row.section);
         }
 
-        const bool selected = (i == menu_sel);
-        if (ImGui::Selectable(mi.label, selected, !mi.is_enabled() ? ImGuiSelectableFlags_Disabled : 0)) {
+        ImGui::PushID(i);
+        const ImVec2 pos  = ImGui::GetCursorScreenPos();
+        const float  full = ImGui::GetContentRegionAvail().x;
+        ImGui::SetNextItemAllowOverlap();
+        const bool clicked = ImGui::Selectable("##row", i == menu_sel, ImGuiSelectableFlags_AllowOverlap,
+                                               ImVec2(full, row_height));
+        if (ImGui::IsItemHovered() && (io.MouseDelta.x != 0.0f || io.MouseDelta.y != 0.0f))
             menu_sel = i;
-            activate_menu_item(i, &close_osd);
+        if ((up || down || home || end) && i == menu_sel)
+            ImGui::SetScrollHereY();
+
+        const ImVec2 next = ImGui::GetCursorScreenPos();
+        ImDrawList  *draw = ImGui::GetWindowDrawList();
+        const float  y    = pos.y + (row_height - ImGui::GetTextLineHeight()) * 0.5f;
+        draw->AddText(ImVec2(pos.x + pad, y), ImGui::GetColorU32(ImGuiCol_Text), row.label.c_str());
+
+        bool ejected = false;
+        if (!row.detail.empty()) {
+            const float x     = pos.x + std::max(osd_core_scaled(44.0f),
+                                                 ImGui::CalcTextSize(row.label.c_str()).x + pad * 2.0f);
+            const float right = pos.x + full - (row.eject != ACT_NONE ? row_height : pad);
+            const ImU32 color = ImGui::GetColorU32((row.eject != ACT_NONE || i == menu_sel) ? ImGuiCol_Text
+                                                                                           : ImGuiCol_TextDisabled);
+            draw->PushClipRect(ImVec2(x, pos.y), ImVec2(right, pos.y + row_height), true);
+            draw->AddText(ImVec2(x, y), color, row.detail.c_str());
+            draw->PopClipRect();
+
+            if (row.eject != ACT_NONE) {
+                ImGui::SetCursorScreenPos(ImVec2(pos.x + full - row_height, pos.y));
+                ejected = ImGui::Button("\xc3\x97", ImVec2(row_height, row_height));
+                ImGui::SetCursorScreenPos(next);
+                ImGui::Dummy(ImVec2(0.0f, 0.0f));
+            }
+        }
+        ImGui::PopID();
+
+        if (ejected)
+            run_action(row.eject, VIEW_MENU, &close_osd);
+        else if (clicked) {
+            menu_sel = i;
+            run_action(row.action, row.view, &close_osd);
         }
     }
+
+    ImGui::Dummy(ImVec2(0.0f, osd_core_scaled(6.0f)));
+    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+    ImGui::TextWrapped("%s", tr_osd("Enter: choose   Del: eject   Esc: close"));
+    ImGui::PopStyleColor();
 
     ImGui::End();
     return !close_osd;
@@ -699,13 +826,15 @@ static bool draw_log(void)
 /* ------------------------------------------------------------------ */
 static bool draw_browser(void)
 {
-    OsdExplorerResult result = explorer.Draw();
+    begin_panel();
+    const OsdExplorerResult result = explorer.Draw();
+    ImGui::End();
+
     if (result.type == OsdExplorerResultType::Accepted) {
         mount_path(result.path.data());
-        current_view       = VIEW_LOG;
-        log_scroll_pending = true;
-    } else if (result.type == OsdExplorerResultType::Cancelled)
+        remember_path(result.path.data());
         show_main_menu();
+    }
 
     return true;
 }
@@ -713,12 +842,17 @@ static bool draw_browser(void)
 /* ------------------------------------------------------------------ */
 /*  Public API                                                         */
 /* ------------------------------------------------------------------ */
+const char *osd_core_tr(const char *text)
+{
+    return tr_osd(text);
+}
+
 void osd_core_set_host(const osd_host_t *host)
 {
     if (host)
         osd_host = *host;
     else
-        osd_host = osd_host_t{ nullptr, nullptr, nullptr };
+        osd_host = osd_host_t{};
 }
 
 void osd_core_set_title(const char *title)
@@ -730,6 +864,8 @@ void osd_core_set_title(const char *title)
 
 void osd_core_reset_to_menu(void)
 {
+    panel_progress = 0.0f;
+    menu_sel       = 0;
     show_main_menu();
 }
 

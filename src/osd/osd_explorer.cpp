@@ -60,20 +60,9 @@ bool matches_filter(const char *name, const char *const *patterns)
     return false;
 }
 
-void copy_path(std::array<char, 1024> *buffer, const fs::path &path)
+std::string folder_label(const fs::path &path)
 {
-    const std::string path_string = path.generic_string();
-    snprintf(buffer->data(), buffer->size(), "%s", path_string.c_str());
-}
-
-const char *entry_label(const OsdExplorer::Entry &entry)
-{
-    switch (entry.kind) {
-        case OsdExplorer::EntryKind::Parent:
-            return "..";
-        default:
-            return entry.name.c_str();
-    }
+    return path.empty() ? std::string(osd_core_tr("Computer")) : path.generic_string();
 }
 
 } // namespace
@@ -81,735 +70,192 @@ const char *entry_label(const OsdExplorer::Entry &entry)
 void
 OsdExplorer::Open(const OsdExplorerConfig &config)
 {
-    config_               = config;
-    is_open_              = true;
-    show_all_files_       = false;
-    focus_filename_input_ = false;
-    focus_current_path_input_ = false;
-    focus_show_all_files_ = false;
-    focus_entry_list_     = true;
-    focus_files_pane_     = false;
-    focus_directories_pane_ = false;
-    focused_slot_         = FocusSlot::EntryList;
-    ResetSelection();
-    filename_input_.fill('\0');
+    config_         = config;
+    show_all_files_ = false;
 
-    fs::path initial_path;
+    fs::path        start;
+    std::string     select;
+    std::error_code error;
     if (config.initial_path != nullptr && config.initial_path[0] != '\0') {
-        initial_path = fs::path(config.initial_path).lexically_normal();
+        start = fs::path(config.initial_path).lexically_normal();
+        const fs::file_status status = fs::status(start, error);
+        if (error || !fs::is_directory(status)) {
+            select = start.filename().string();
+            start  = start.parent_path();
+        }
     }
-    else {
-        std::error_code error;
-        initial_path = fs::current_path(error).lexically_normal();
+    if (start.empty() || !fs::is_directory(fs::status(start, error))) {
+        start = fs::current_path(error).lexically_normal();
+        select.clear();
     }
 
-    if (!initial_path.empty()) {
-        std::error_code error;
-        const fs::file_status status = fs::status(initial_path, error);
-        if (!error && fs::exists(status) && !fs::is_directory(status)) {
-            if (initial_path == initial_path.parent_path())
-                initial_path.clear();
-            else
-                initial_path = initial_path.parent_path();
+    Enter(start, select);
+}
+
+void
+OsdExplorer::Enter(const fs::path &path, const std::string &select)
+{
+    current_path_ = path;
+    entries_.clear();
+
+    std::vector<Entry> directories;
+    std::vector<Entry> files;
+
+#ifdef _WIN32
+    if (current_path_.empty()) {
+        for (char drive = 'A'; drive <= 'Z'; drive++) {
+            const fs::path  root(std::string(1, drive) + ":\\");
+            std::error_code error;
+            const fs::file_status status = fs::status(root, error);
+            if (!error && fs::exists(status) && fs::is_directory(status))
+                entries_.push_back({ EntryKind::Drive, std::string(1, drive) + ":", root });
+        }
+    } else
+#endif
+    {
+        if (config_.mode == OsdExplorerMode::Directory)
+            entries_.push_back({ EntryKind::Accept, osd_core_tr("Mount this folder"), current_path_ });
+
+#ifdef _WIN32
+        /* Going up from a drive root lists the drives. */
+        const bool is_root = current_path_ == current_path_.parent_path();
+        entries_.push_back({ EntryKind::Parent, "..", is_root ? fs::path() : current_path_.parent_path() });
+#else
+        if (current_path_ != current_path_.parent_path())
+            entries_.push_back({ EntryKind::Parent, "..", current_path_.parent_path() });
+#endif
+
+        std::error_code        error;
+        fs::directory_iterator iterator(current_path_, fs::directory_options::skip_permission_denied, error);
+        for (const fs::directory_entry &item : iterator) {
+            const fs::file_status status = item.status(error);
+            if (error)
+                continue;
+
+            Entry entry;
+            entry.path = item.path();
+            entry.name = entry.path.filename().string();
+            if (fs::is_directory(status)) {
+                entry.kind = EntryKind::Directory;
+                entry.name += '/';
+                directories.push_back(entry);
+            } else if (config_.mode == OsdExplorerMode::File
+                       && (show_all_files_ || matches_filter(entry.name.c_str(), config_.extension_globs))) {
+                entry.kind = EntryKind::File;
+                files.push_back(entry);
+            }
         }
     }
 
-    SetCurrentPath(initial_path);
-    RefreshEntries();
+    auto by_name = [](const Entry &lhs, const Entry &rhs) {
+        return strcasecmp(lhs.name.c_str(), rhs.name.c_str()) < 0;
+    };
+    std::sort(directories.begin(), directories.end(), by_name);
+    std::sort(files.begin(), files.end(), by_name);
+    entries_.insert(entries_.end(), directories.begin(), directories.end());
+    entries_.insert(entries_.end(), files.begin(), files.end());
+
+    selection_ = 0;
+    for (int index = 0; index < static_cast<int>(entries_.size()); index++) {
+        const std::string &name = entries_[index].name;
+        if (!select.empty() && (name == select || name == select + '/')) {
+            selection_ = index;
+            break;
+        }
+    }
+    scroll_pending_ = true;
+}
+
+void
+OsdExplorer::GoUp()
+{
+    if (current_path_.empty())
+        return;
+#ifndef _WIN32
+    if (current_path_ == current_path_.parent_path())
+        return;
+#endif
+    const bool        is_root = current_path_ == current_path_.parent_path();
+    const std::string child   = is_root ? current_path_.generic_string().substr(0, 2) : current_path_.filename().string();
+    Enter(is_root ? fs::path() : current_path_.parent_path(), child);
 }
 
 OsdExplorerResult
 OsdExplorer::Draw()
 {
     OsdExplorerResult result;
-    if (!is_open_)
-        return result;
 
-#ifdef USE_SDL_OSD_EXPLORER_OLD_STYLE
-    constexpr bool kUseSplitPanes = true;
-#else
-    constexpr bool kUseSplitPanes = false;
-#endif
-
-    const bool has_show_all_files_checkbox = config_.mode == OsdExplorerMode::File && HasVisibleFilter();
-    auto preferred_list_slot = [&]() {
-        if constexpr (!kUseSplitPanes)
-            return FocusSlot::EntryList;
-
-        if (config_.mode == OsdExplorerMode::File)
-            return file_entries_.empty() ? FocusSlot::DirectoryList : FocusSlot::FileList;
-        return FocusSlot::DirectoryList;
-    };
-    auto slot_is_enabled = [&](FocusSlot slot) {
-        switch (slot) {
-            case FocusSlot::ShowAllFiles:
-                return has_show_all_files_checkbox;
-            case FocusSlot::EntryList:
-                return !kUseSplitPanes;
-            case FocusSlot::FileList:
-                return kUseSplitPanes && config_.mode == OsdExplorerMode::File;
-            case FocusSlot::DirectoryList:
-                return kUseSplitPanes;
-            default:
-                return true;
-        }
-    };
-
-    std::vector<FocusSlot> tab_order = {
-        FocusSlot::Filename,
-        FocusSlot::CurrentPath
-    };
-    if (has_show_all_files_checkbox)
-        tab_order.push_back(FocusSlot::ShowAllFiles);
-    if constexpr (kUseSplitPanes) {
-        if (config_.mode == OsdExplorerMode::File)
-            tab_order.push_back(FocusSlot::FileList);
-        tab_order.push_back(FocusSlot::DirectoryList);
-    } else {
-        tab_order.push_back(FocusSlot::EntryList);
-    }
-    tab_order.push_back(FocusSlot::Accept);
-    tab_order.push_back(FocusSlot::Cancel);
-
-    auto next_slot = [&](FocusSlot slot) -> FocusSlot {
-        size_t current_index = 0;
-        for (size_t index = 0; index < tab_order.size(); index++) {
-            if (tab_order[index] == slot) {
-                current_index = index;
-                break;
-            }
-        }
-
-        for (size_t step = 1; step <= tab_order.size(); step++) {
-            const FocusSlot candidate = tab_order[(current_index + step) % tab_order.size()];
-            if (slot_is_enabled(candidate))
-                return candidate;
-        }
-        return slot;
-    };
-    auto previous_slot = [&](FocusSlot slot) -> FocusSlot {
-        size_t current_index = 0;
-        for (size_t index = 0; index < tab_order.size(); index++) {
-            if (tab_order[index] == slot) {
-                current_index = index;
-                break;
-            }
-        }
-
-        for (size_t step = 1; step <= tab_order.size(); step++) {
-            int candidate_index = static_cast<int>(current_index) - static_cast<int>(step);
-            while (candidate_index < 0)
-                candidate_index += static_cast<int>(tab_order.size());
-            const FocusSlot candidate = tab_order[static_cast<size_t>(candidate_index)];
-            if (slot_is_enabled(candidate))
-                return candidate;
-        }
-        return slot;
-    };
-
-    if (!slot_is_enabled(focused_slot_)) {
-        focused_slot_ = preferred_list_slot();
-        QueueFocusSlot(focused_slot_);
-    }
-    if (!has_show_all_files_checkbox)
-        focus_show_all_files_ = false;
-
-    if (refresh_pending_)
-        RefreshEntries();
-
-    const ImGuiIO &io  = ImGui::GetIO();
-    const bool     tab = ImGui::IsKeyPressed(ImGuiKey_Tab, false);
-    if (tab) {
-        focused_slot_ = io.KeyShift ? previous_slot(focused_slot_) : next_slot(focused_slot_);
-        QueueFocusSlot(focused_slot_);
-    }
-
-    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-
-    ImGui::SetNextWindowSize(ImVec2(osd_core_scaled(560.0f), osd_core_scaled(380.0f)), ImGuiCond_Always);
-
+    const int  count = static_cast<int>(entries_.size());
+    const int  old   = selection_;
     const bool enter = ImGui::IsKeyPressed(ImGuiKey_Enter, false)
                     || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false);
 
-    ImGui::Begin(config_.title, nullptr,
-                 ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize |
-                 ImGuiWindowFlags_NoMove);
+    if (ImGui::IsKeyPressed(ImGuiKey_UpArrow, true))
+        selection_ = (selection_ > 0) ? selection_ - 1 : count - 1;
+    if (ImGui::IsKeyPressed(ImGuiKey_DownArrow, true))
+        selection_ = (selection_ + 1 < count) ? selection_ + 1 : 0;
+    if (ImGui::IsKeyPressed(ImGuiKey_PageUp, true))
+        selection_ -= 8;
+    if (ImGui::IsKeyPressed(ImGuiKey_PageDown, true))
+        selection_ += 8;
+    if (ImGui::IsKeyPressed(ImGuiKey_Home, false))
+        selection_ = 0;
+    if (ImGui::IsKeyPressed(ImGuiKey_End, false))
+        selection_ = count - 1;
+    selection_ = std::max(0, std::min(selection_, count - 1));
+    if (selection_ != old)
+        scroll_pending_ = true;
 
-    ImGui::BeginTable("##inputs", 2, ImGuiTableFlags_SizingStretchSame);
-    ImGui::TableSetupColumn("Label", ImGuiTableColumnFlags_WidthFixed);
-    ImGui::TableSetupColumn("Input", ImGuiTableColumnFlags_WidthStretch);
+    ImGui::TextWrapped("%s", config_.title);
+    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+    ImGui::TextWrapped("%s", folder_label(current_path_).c_str());
+    ImGui::PopStyleColor();
 
-    ImGui::TableNextRow();
-    ImGui::TableNextColumn();
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted("Filename");
-    ImGui::TableNextColumn();
-    ImGui::SetNextItemWidth(-FLT_MIN);
-    if (focus_filename_input_ && focused_slot_ == FocusSlot::Filename) {
-        ImGui::SetKeyboardFocusHere();
-        focus_filename_input_ = false;
+    const char *hint   = osd_core_tr("Enter: choose   Left: up   Tab: all files   Esc: back");
+    const float footer = ImGui::CalcTextSize(hint, nullptr, false, ImGui::GetContentRegionAvail().x).y
+                       + ImGui::GetStyle().ItemSpacing.y * 2.0f;
+
+    int activated = (enter && count > 0) ? selection_ : -1;
+
+    ImGui::BeginChild("##entries", ImVec2(0.0f, -footer), ImGuiChildFlags_None, ImGuiWindowFlags_NoNav);
+    const ImGuiIO &io = ImGui::GetIO();
+    for (int index = 0; index < count; index++) {
+        ImGui::PushID(index);
+        if (ImGui::Selectable("##entry", index == selection_))
+            activated = index;
+        if (ImGui::IsItemHovered() && (io.MouseDelta.x != 0.0f || io.MouseDelta.y != 0.0f))
+            selection_ = index;
+        if (scroll_pending_ && index == selection_)
+            ImGui::SetScrollHereY();
+        ImGui::SameLine(osd_core_scaled(8.0f));
+        ImGui::TextUnformatted(entries_[index].name.c_str());
+        ImGui::PopID();
     }
-    if (ImGui::InputText("##filename", filename_input_.data(), filename_input_.size(), ImGuiInputTextFlags_EnterReturnsTrue)) {
-        if (TryHandleFilenameInput(&result)) {
-            ImGui::EndTable();
-            ImGui::End();
-            return result;
-        }
-    }
-    const bool filename_input_active = ImGui::IsItemActive();
-    const bool up                    = ImGui::IsKeyPressed(ImGuiKey_UpArrow, true);
+    if (count == 0)
+        ImGui::TextDisabled("%s", osd_core_tr("No entries found."));
+    scroll_pending_ = false;
+    ImGui::EndChild();
 
-    if (!tab && ImGui::IsItemFocused())
-        focused_slot_ = FocusSlot::Filename;
+    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+    ImGui::TextWrapped("%s", hint);
+    ImGui::PopStyleColor();
 
-    if (!filename_input_active && up &&
-        (focused_slot_ == FocusSlot::Accept || focused_slot_ == FocusSlot::Cancel)) {
-        focused_slot_ = preferred_list_slot();
-        QueueFocusSlot(focused_slot_);
-    }
-
-    std::array<char, 1024> current_path_text = {};
-    // Empty path = virtual "Computer" folder with drive root directories
-    if (current_path_.empty())
-        snprintf(current_path_text.data(), current_path_text.size(), "%s", "Computer");
-    else
-        snprintf(current_path_text.data(), current_path_text.size(), "%s", current_path_.string().c_str());
-
-    ImGui::TableNextRow();
-    ImGui::TableNextColumn();
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted("Current path");
-    ImGui::TableNextColumn();
-    ImGui::SetNextItemWidth(-FLT_MIN);
-    if (focus_current_path_input_ && focused_slot_ == FocusSlot::CurrentPath) {
-        ImGui::SetKeyboardFocusHere();
-        focus_current_path_input_ = false;
-    }
-    ImGui::InputText("##current_path", current_path_text.data(), current_path_text.size(), ImGuiInputTextFlags_ReadOnly);
-    if (!tab && ImGui::IsItemFocused())
-        focused_slot_ = FocusSlot::CurrentPath;
-
-    ImGui::EndTable();
-
-    if (has_show_all_files_checkbox) {
-        if (focus_show_all_files_ && focused_slot_ == FocusSlot::ShowAllFiles) {
-            ImGui::SetKeyboardFocusHere();
-            focus_show_all_files_ = false;
-        }
-
-        bool changed = ImGui::Checkbox("Show all files", &show_all_files_);
-        if (!tab && ImGui::IsItemFocused())
-            focused_slot_ = FocusSlot::ShowAllFiles;
-
-        if (changed)
-            RefreshEntries();
-    }
-
-    const float button_row_height = ImGui::GetFrameHeightWithSpacing();
-
-    if constexpr (kUseSplitPanes) {
-        auto activate_entry = [&](const Entry &entry) {
-            const bool accepted = TryActivateEntry(entry, &result);
-            return accepted || entry.kind != EntryKind::File;
-        };
-
-        const float available_width = ImGui::GetContentRegionAvail().x;
-        const float spacing         = ImGui::GetStyle().ItemSpacing.x;
-        const float pane_width      = (available_width - spacing) * 0.5f;
-
-        if (config_.mode == OsdExplorerMode::File) {
-            ImGui::BeginChild("##files", ImVec2(pane_width, -button_row_height), true);
-            if (focus_files_pane_ && focused_slot_ == FocusSlot::FileList && !file_entries_.empty() && file_entry_selection_ < 0)
-                file_entry_selection_ = 0;
-
-            for (int index = 0; index < static_cast<int>(file_entries_.size()); index++) {
-                const Entry &entry = file_entries_[index];
-
-                if (focus_files_pane_ && focused_slot_ == FocusSlot::FileList && index == file_entry_selection_) {
-                    ImGui::SetKeyboardFocusHere();
-                    focus_files_pane_ = false;
-                }
-
-                if (ImGui::Selectable(entry.name.c_str(), file_entry_selection_ == index,
-                                      ImGuiSelectableFlags_AllowDoubleClick | ImGuiSelectableFlags_SelectOnNav)) {
-                    focused_slot_ = FocusSlot::FileList;
-                    file_entry_selection_ = index;
-                    snprintf(filename_input_.data(), filename_input_.size(), "%s", entry_label(entry));
-                    if (ImGui::IsMouseDoubleClicked(0) && activate_entry(entry)) {
-                        ImGui::EndChild();
-                        ImGui::End();
-                        return result;
-                    }
-                }
-                if (!tab && ImGui::IsItemFocused()) {
-                    focused_slot_ = FocusSlot::FileList;
-                    file_entry_selection_ = index;
-                    snprintf(filename_input_.data(), filename_input_.size(), "%s", entry_label(entry));
-                }
-            }
-
-            if (file_entries_.empty())
-                ImGui::TextDisabled("No files found.");
-            ImGui::EndChild();
-
-            ImGui::SameLine();
-        }
-
-        ImGui::BeginChild("##directories", ImVec2(config_.mode == OsdExplorerMode::Directory ? 0 : pane_width, -button_row_height), true);
-        if (focus_directories_pane_ && focused_slot_ == FocusSlot::DirectoryList && !directory_entries_.empty() && directory_entry_selection_ < 0)
-            directory_entry_selection_ = 0;
-
-        for (int index = 0; index < static_cast<int>(directory_entries_.size()); index++) {
-            const Entry      &entry = directory_entries_[index];
-
-            if (focus_directories_pane_ && focused_slot_ == FocusSlot::DirectoryList && index == directory_entry_selection_) {
-                ImGui::SetKeyboardFocusHere();
-                focus_directories_pane_ = false;
-            }
-
-            if (ImGui::Selectable(entry.name.c_str(), directory_entry_selection_ == index,
-                                  ImGuiSelectableFlags_AllowDoubleClick | ImGuiSelectableFlags_SelectOnNav)) {
-                focused_slot_              = FocusSlot::DirectoryList;
-                directory_entry_selection_ = index;
-                if (ImGui::IsMouseDoubleClicked(0) && activate_entry(entry)) {
-                    ImGui::EndChild();
-                    ImGui::End();
-                    return result;
-                }
-            }
-            if (!tab && ImGui::IsItemFocused()) {
-                focused_slot_              = FocusSlot::DirectoryList;
-                directory_entry_selection_ = index;
-            }
-        }
-
-        if (directory_entries_.empty())
-            ImGui::TextDisabled("No directories found.");
-        ImGui::EndChild();
-
-        if (!filename_input_active && enter) {
-            if (focused_slot_ == FocusSlot::DirectoryList) {
-                if (const Entry *entry = SelectedDirectoryEntry()) {
-                    if (activate_entry(*entry)) {
-                        ImGui::End();
-                        return result;
-                    }
-                }
-            }
-            if (focused_slot_ == FocusSlot::FileList) {
-                if (const Entry *entry = SelectedFileEntry()) {
-                    if (activate_entry(*entry)) {
-                        ImGui::End();
-                        return result;
-                    }
-                }
-            }
-        }
-    } else {
-        ImGui::BeginChild("##entries", ImVec2(0, -button_row_height), true);
-        if (focus_entry_list_ && focused_slot_ == FocusSlot::EntryList && !visible_entries_.empty() && visible_entry_selection_ < 0)
-            visible_entry_selection_ = 0;
-
-        for (int index = 0; index < static_cast<int>(visible_entries_.size()); index++) {
-            const Entry &entry = visible_entries_[index];
-
-            if (focus_entry_list_ && focused_slot_ == FocusSlot::EntryList && index == visible_entry_selection_) {
-                ImGui::SetKeyboardFocusHere();
-                focus_entry_list_ = false;
-            }
-
-            if (ImGui::Selectable(entry.name.c_str(), visible_entry_selection_ == index,
-                                  ImGuiSelectableFlags_AllowDoubleClick | ImGuiSelectableFlags_SelectOnNav)) {
-                focused_slot_ = FocusSlot::EntryList;
-                visible_entry_selection_ = index;
-                snprintf(filename_input_.data(), filename_input_.size(), "%s", entry_label(entry));
-                if (ImGui::IsMouseDoubleClicked(0)) {
-                    const bool accepted = TryActivateEntry(entry, &result);
-                    if (accepted || entry.kind != EntryKind::File) {
-                        ImGui::EndChild();
-                        ImGui::End();
-                        return result;
-                    }
-                }
-            }
-            if (!tab && ImGui::IsItemFocused())
-                focused_slot_ = FocusSlot::EntryList;
-        }
-
-        if (!filename_input_active && focused_slot_ == FocusSlot::EntryList && visible_entry_selection_ >= 0 &&
-            visible_entry_selection_ < static_cast<int>(visible_entries_.size()) && enter) {
-            const Entry &entry = visible_entries_[visible_entry_selection_];
-            const bool accepted = TryActivateEntry(entry, &result);
-            if (accepted || entry.kind != EntryKind::File) {
-                ImGui::EndChild();
-                ImGui::End();
-                return result;
-            }
-        }
-
-        if (visible_entries_.empty())
-            ImGui::TextDisabled("No entries found.");
-        ImGui::EndChild();
-    }
-
-    fs::path accepted_path;
-    const bool  can_accept = BuildAcceptedPath(&accepted_path);
-
-    if (!filename_input_active && enter) {
-        if (focused_slot_ == FocusSlot::Accept && can_accept) {
-            copy_path(&result.path, accepted_path);
+    if (ImGui::IsKeyPressed(ImGuiKey_LeftArrow, false) || ImGui::IsKeyPressed(ImGuiKey_Backspace, false)) {
+        GoUp();
+    } else if (ImGui::IsKeyPressed(ImGuiKey_Tab, false) && config_.mode == OsdExplorerMode::File) {
+        show_all_files_ = !show_all_files_;
+        Enter(current_path_, count > 0 ? entries_[selection_].name : std::string());
+    } else if (activated >= 0) {
+        const Entry entry = entries_[activated];
+        if (entry.kind == EntryKind::File || entry.kind == EntryKind::Accept) {
+            snprintf(result.path.data(), result.path.size(), "%s", entry.path.generic_string().c_str());
             result.type = OsdExplorerResultType::Accepted;
-            is_open_    = false;
-            ImGui::End();
-            return result;
-        }
-        if (focused_slot_ == FocusSlot::Cancel) {
-            result.type = OsdExplorerResultType::Cancelled;
-            is_open_    = false;
-            ImGui::End();
-            return result;
+        } else if (entry.kind == EntryKind::Parent) {
+            GoUp();
+        } else {
+            Enter(entry.path, std::string());
         }
     }
 
-    if (focused_slot_ == FocusSlot::Accept)
-        ImGui::SetKeyboardFocusHere();
-    ImGui::BeginDisabled(!can_accept);
-    if (ImGui::Button(config_.accept_label) && can_accept) {
-        focused_slot_ = FocusSlot::Accept;
-        copy_path(&result.path, accepted_path);
-        result.type = OsdExplorerResultType::Accepted;
-        is_open_    = false;
-    }
-    if (!tab && ImGui::IsItemFocused())
-        focused_slot_ = FocusSlot::Accept;
-    ImGui::EndDisabled();
-    ImGui::SameLine();
-    if (focused_slot_ == FocusSlot::Cancel)
-        ImGui::SetKeyboardFocusHere();
-    if (ImGui::Button("Cancel")) {
-        focused_slot_ = FocusSlot::Cancel;
-        result.type = OsdExplorerResultType::Cancelled;
-        is_open_    = false;
-    }
-    if (!tab && ImGui::IsItemFocused())
-        focused_slot_ = FocusSlot::Cancel;
-
-    ImGui::End();
     return result;
-}
-
-void
-OsdExplorer::QueueFocusSlot(FocusSlot slot)
-{
-    focus_filename_input_   = slot == FocusSlot::Filename;
-    focus_current_path_input_ = slot == FocusSlot::CurrentPath;
-    focus_show_all_files_   = slot == FocusSlot::ShowAllFiles;
-    focus_entry_list_       = slot == FocusSlot::EntryList;
-    focus_files_pane_       = slot == FocusSlot::FileList;
-    focus_directories_pane_ = slot == FocusSlot::DirectoryList;
-}
-
-bool
-OsdExplorer::SetCurrentPath(const fs::path &path)
-{
-    if (path.empty()) {
-#ifdef _WIN32
-        current_path_.clear();
-#else
-        current_path_ = "/";
-#endif
-    } else {
-        std::error_code error;
-        if (!fs::is_directory(fs::status(path, error)))
-            return false;
-
-        current_path_ = path.lexically_normal();
-    }
-
-    refresh_pending_ = true;
-#ifdef USE_SDL_OSD_EXPLORER_OLD_STYLE
-    focused_slot_ = FocusSlot::DirectoryList;
-#else
-    focused_slot_ = FocusSlot::EntryList;
-#endif
-    QueueFocusSlot(focused_slot_);
-
-    ResetSelection();
-
-    filename_input_.fill('\0');
-
-    return true;
-}
-
-void
-OsdExplorer::RefreshEntries()
-{
-    visible_entries_.clear();
-    directory_entries_.clear();
-    file_entries_.clear();
-
-#ifdef _WIN32
-#ifndef USE_SDL_OSD_EXPLORER_OLD_STYLE
-    // Implement a virtual "Computer" folder on Windows that lists drive roots
-    if (current_path_.empty()) {
-#endif
-        for (char drive = 'A'; drive <= 'Z'; drive++) {
-            Entry entry;
-            entry.kind = EntryKind::Drive;
-            entry.path = fs::path(std::string(1, drive) + ":\\");
-
-            std::error_code error;
-            const fs::file_status status = fs::status(entry.path, error);
-            if (error || !fs::exists(status) || !fs::is_directory(status))
-                continue;
-
-#ifdef USE_SDL_OSD_EXPLORER_OLD_STYLE
-            entry.name = "[-" + std::string(1, drive) + "-]";
-#else
-            entry.name = std::string(1, drive) + ":\\";
-#endif
-            directory_entries_.push_back(entry);
-            visible_entries_.push_back(entry);
-        }
-        refresh_pending_ = false;
-#endif
-#if defined(_WIN32) && !defined(USE_SDL_OSD_EXPLORER_OLD_STYLE)
-        return;
-    } else {
-#else
-    if (current_path_ != current_path_.parent_path()) {
-#endif
-        Entry parent;
-
-        parent.kind = EntryKind::Parent;
-        parent.name = "..";
-#if defined(_WIN32) && !defined(USE_SDL_OSD_EXPLORER_OLD_STYLE)
-        parent.path = (current_path_ == current_path_.parent_path()) ? fs::path() : current_path_.parent_path();
-#else
-        parent.path = current_path_.parent_path();
-#endif
-        directory_entries_.push_back(parent);
-        visible_entries_.push_back(parent);
-    }
-
-    std::error_code error;
-    const auto options = fs::directory_options::skip_permission_denied;
-    fs::directory_iterator iterator(current_path_, options, error);
-    for (const fs::directory_entry &directory_entry : iterator) {
-        Entry entry;
-        entry.path = directory_entry.path();
-        entry.name = entry.path.filename().string();
-
-        const fs::file_status status = directory_entry.status(error);
-        if (error)
-            continue;
-
-        if (fs::is_directory(status)) {
-            entry.kind = EntryKind::Directory;
-            entry.name += fs::path::preferred_separator;
-            directory_entries_.push_back(entry);
-        } else if (config_.mode == OsdExplorerMode::File && (show_all_files_ || matches_filter(entry.name.c_str(), config_.extension_globs))) {
-            entry.kind = EntryKind::File;
-            file_entries_.push_back(entry);
-        }
-    }
-
-    auto case_less = [](const Entry &lhs, const Entry &rhs) {
-        if (lhs.kind != rhs.kind)
-            return lhs.kind < rhs.kind;
-
-        return strcasecmp(lhs.name.c_str(), rhs.name.c_str()) < 0;
-    };
-
-    std::sort(directory_entries_.begin(), directory_entries_.end(), case_less);
-    std::sort(file_entries_.begin(), file_entries_.end(), case_less);
-
-    for (const Entry &entry : directory_entries_) {
-        if (entry.kind != EntryKind::Parent)
-            visible_entries_.push_back(entry);
-    }
-    for (const Entry &entry : file_entries_)
-        visible_entries_.push_back(entry);
-
-    refresh_pending_ = false;
-}
-
-void
-OsdExplorer::ResetSelection()
-{
-    visible_entry_selection_ = -1;
-    directory_entry_selection_ = -1;
-    file_entry_selection_ = -1;
-}
-
-bool
-OsdExplorer::ResolveTypedPath(fs::path *path, bool *is_directory, bool *is_file) const
-{
-    *is_directory = false;
-    *is_file      = false;
-
-    std::string typed = filename_input_.data();
-
-    /* Don't accept ".." as target directory to mount */
-    if (config_.mode == OsdExplorerMode::Directory)
-        if (typed == "..")
-            return false;
-
-    const fs::path typed_path(typed);
-    fs::path       resolved_path = typed_path;
-    if (!typed_path.is_absolute())
-        resolved_path = current_path_ / typed_path;
-
-    if (!resolved_path.is_absolute())
-        return false;
-
-    std::error_code error;
-    const fs::file_status status = fs::status(resolved_path, error);
-    *is_directory = !error && fs::is_directory(status);
-    *is_file      = !error && fs::exists(status) && !fs::is_directory(status);
-
-    if (!*is_directory && !*is_file)
-        return false;
-
-    *path = resolved_path;
-    return true;
-}
-
-bool
-OsdExplorer::TryHandleFilenameInput(OsdExplorerResult *result)
-{
-    fs::path path;
-    bool        is_directory = false;
-    bool        is_file      = false;
-
-    if (!ResolveTypedPath(&path, &is_directory, &is_file))
-        return false;
-
-    if (is_directory) {
-        SetCurrentPath(path);
-        RefreshEntries();
-        return false;
-    }
-
-    if (config_.mode == OsdExplorerMode::File && is_file) {
-        copy_path(&result->path, path);
-        result->type = OsdExplorerResultType::Accepted;
-        is_open_     = false;
-        return true;
-    }
-
-    return false;
-}
-
-bool
-OsdExplorer::TryActivateEntry(const Entry &entry, OsdExplorerResult *result)
-{
-    switch (entry.kind) {
-        case EntryKind::Parent:
-        case EntryKind::Drive:
-        case EntryKind::Directory:
-            SetCurrentPath(entry.path);
-            RefreshEntries();
-            return false;
-
-        case EntryKind::File:
-            if (config_.mode == OsdExplorerMode::File) {
-                copy_path(&result->path, entry.path);
-                result->type = OsdExplorerResultType::Accepted;
-                is_open_     = false;
-                return true;
-            }
-            return false;
-    }
-
-    return false;
-}
-
-bool
-OsdExplorer::BuildAcceptedPath(fs::path *path) const
-{
-    fs::path resolved_path;
-    bool        is_directory = false;
-    bool        is_file      = false;
-    if (ResolveTypedPath(&resolved_path, &is_directory, &is_file)) {
-        if (config_.mode == OsdExplorerMode::Directory && is_directory) {
-            *path = resolved_path;
-            return true;
-        }
-        if (config_.mode == OsdExplorerMode::File && is_file) {
-            *path = resolved_path;
-            return true;
-        }
-    }
-
-    if (config_.mode == OsdExplorerMode::Directory) {
-#ifdef USE_SDL_OSD_EXPLORER_OLD_STYLE
-        if (const Entry *entry = SelectedDirectoryEntry()) {
-#else
-        if (const Entry *entry = SelectedVisibleEntry()) {
-#endif
-            if (entry->kind == EntryKind::Directory || entry->kind == EntryKind::Drive) {
-                *path = entry->path;
-                return true;
-            }
-
-            /* Selecting ".." should not mount the parent */
-            if (entry->kind == EntryKind::Parent) {
-                if (!current_path_.empty()) {
-                    *path = current_path_;
-                    return true;
-                }
-                return false;
-            }
-        }
-
-        if (!current_path_.empty()) {
-            *path = current_path_;
-            return true;
-        }
-        return false;
-    }
-
-#ifdef USE_SDL_OSD_EXPLORER_OLD_STYLE
-    if (const Entry *entry = SelectedFileEntry()) {
-#else
-    if (const Entry *entry = SelectedVisibleEntry()) {
-#endif
-        if (entry->kind == EntryKind::File) {
-            *path = entry->path;
-            return true;
-        }
-    }
-
-    return false;
-}
-
-bool
-OsdExplorer::HasVisibleFilter() const
-{
-    return config_.extension_globs != nullptr;
-}
-
-const OsdExplorer::Entry *
-OsdExplorer::SelectedDirectoryEntry() const
-{
-    if (directory_entry_selection_ < 0 || directory_entry_selection_ >= static_cast<int>(directory_entries_.size()))
-        return nullptr;
-    return &directory_entries_[directory_entry_selection_];
-}
-
-const OsdExplorer::Entry *
-OsdExplorer::SelectedFileEntry() const
-{
-    if (file_entry_selection_ < 0 || file_entry_selection_ >= static_cast<int>(file_entries_.size()))
-        return nullptr;
-    return &file_entries_[file_entry_selection_];
-}
-
-const OsdExplorer::Entry *
-OsdExplorer::SelectedVisibleEntry() const
-{
-    if (visible_entry_selection_ < 0 || visible_entry_selection_ >= static_cast<int>(visible_entries_.size()))
-        return nullptr;
-    return &visible_entries_[visible_entry_selection_];
 }

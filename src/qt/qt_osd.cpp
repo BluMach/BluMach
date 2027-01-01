@@ -14,7 +14,11 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <map>
+#include <string>
 
+#include <QCoreApplication>
+#include <QFile>
 #include <QImage>
 #include <QKeyEvent>
 #include <QMetaObject>
@@ -83,10 +87,36 @@ qt_osd_send_f12(void)
     QMetaObject::invokeMethod(main_window, "sendF12", Qt::QueuedConnection);
 }
 
+const char *
+qt_osd_translate(const char *text)
+{
+    static std::map<std::string, std::string> cache;
+    std::string &entry = cache[text];
+    entry              = QCoreApplication::translate("OSD", text).toStdString();
+    return entry.c_str();
+}
+
+const char *
+qt_osd_ui_font(void)
+{
+#ifdef Q_OS_WINDOWS
+    static const QByteArray path = qgetenv("WINDIR") + "/Fonts/segoeui.ttf";
+    /* Segoe UI has no CJK glyphs; keep the bundled font for those languages. */
+    for (const QChar c : QString::fromUtf8(qt_osd_translate("DISKS")))
+        if (c.unicode() >= 0x2e80)
+            return nullptr;
+    if (QFile::exists(QString::fromLocal8Bit(path)))
+        return path.constData();
+#endif
+    return nullptr;
+}
+
 const osd_host_t qt_osd_host = {
     qt_osd_toggle_fullscreen,
     qt_osd_request_exit,
-    qt_osd_send_f12
+    qt_osd_send_f12,
+    qt_osd_translate,
+    qt_osd_ui_font
 };
 
 void
@@ -134,8 +164,8 @@ ensure_context(void)
 
     osd_core_set_layout_scale(1.0f);
     osd_core_setup_style();
-    ensure_font_size(1.0f);
     osd_core_set_host(&qt_osd_host);
+    ensure_font_size(1.0f);
     osd_core_install_log_hook();
 
     g_ctx_ready = true;

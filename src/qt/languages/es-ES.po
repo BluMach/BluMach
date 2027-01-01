@@ -3559,3 +3559,69 @@ msgstr "Ilustración conceptual"
 
 msgid "Board recreation"
 msgstr "Recreación de la placa"
+
+msgid "DISKS"
+msgstr "DISCOS"
+
+msgid "MACHINE"
+msgstr "MÁQUINA"
+
+msgid "empty"
+msgstr "vacía"
+
+msgid "Removable"
+msgstr "Extraíble"
+
+msgid "Cartridge"
+msgstr "Cartucho"
+
+msgid "Mount folder as CD"
+msgstr "Montar carpeta como CD"
+
+msgid "Full screen"
+msgstr "Pantalla completa"
+
+msgid "Send F12"
+msgstr "Enviar F12"
+
+msgid "Event log"
+msgstr "Registro de eventos"
+
+msgid "Enter: choose   Del: eject   Esc: close"
+msgstr "Intro: elegir   Supr: expulsar   Esc: cerrar"
+
+msgid "Select Floppy Image for A:"
+msgstr "Elegir disquete para A:"
+
+msgid "Select Floppy Image for B:"
+msgstr "Elegir disquete para B:"
+
+msgid "Select CD-ROM Image"
+msgstr "Elegir imagen de CD-ROM"
+
+msgid "Select Removable Disk Image"
+msgstr "Elegir disco extraíble"
+
+msgid "Select Cartridge"
+msgstr "Elegir cartucho"
+
+msgid "Select MO Image"
+msgstr "Elegir imagen magneto-óptica"
+
+msgid "Mount Folder as CD-ROM"
+msgstr "Montar carpeta como CD-ROM"
+
+msgid "Select File"
+msgstr "Elegir fichero"
+
+msgid "No entries found."
+msgstr "No hay nada que mostrar."
+
+msgid "Computer"
+msgstr "Equipo"
+
+msgid "Mount this folder"
+msgstr "Montar esta carpeta"
+
+msgid "Enter: choose   Left: up   Tab: all files   Esc: back"
+msgstr "Intro: elegir   ←: subir   Tab: todos   Esc: volver"
