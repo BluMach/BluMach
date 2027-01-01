@@ -88,6 +88,7 @@ jobs:
             cmake:p
             ccache:p
             gcc:p
+            libatomic:u
             pkgconf:p
             freetype:p
             sdl3:p
