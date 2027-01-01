@@ -89,6 +89,7 @@ private slots:
     void on_actionUpdate_mouse_every_CPU_frame_triggered();
     void on_actionPause_triggered();
     void on_actionToggle_OSD_triggered();
+    void sendF12();
     void on_actionCtrl_Alt_Del_triggered();
     void on_actionCtrl_Alt_Esc_triggered();
     void on_actionCtrl_Alt_S_triggered();

@@ -72,6 +72,7 @@ enum OsdView {
     VIEW_MENU,
     VIEW_LOG,
     VIEW_FILE_FLOPPY,
+    VIEW_FILE_FLOPPY_B,
     VIEW_FILE_CD,
     VIEW_FILE_RDISK,
     VIEW_FILE_CART,
@@ -86,7 +87,7 @@ static OsdExplorer       explorer;
 static OsdExplorerConfig explorer_config;
 
 static char      osd_title[512] = "";
-static osd_host_t osd_host       = { nullptr, nullptr };
+static osd_host_t osd_host       = { nullptr, nullptr, nullptr };
 static float      osd_layout_scale = 1.0f;
 static float      osd_font_raster_scale = 1.0f;
 static ImGuiStyle osd_style_base;
@@ -240,7 +241,8 @@ static const char *const mo_exts[] = {
 static const char *const *exts_for_view(OsdView v)
 {
     switch (v) {
-        case VIEW_FILE_FLOPPY: return floppy_exts;
+        case VIEW_FILE_FLOPPY:
+        case VIEW_FILE_FLOPPY_B: return floppy_exts;
         case VIEW_FILE_CD:     return cd_exts;
         case VIEW_FILE_RDISK:  return rdisk_exts;
         case VIEW_FILE_CART:   return cart_exts;
@@ -262,6 +264,9 @@ static void mount_path(const char *path)
     switch (current_view) {
         case VIEW_FILE_FLOPPY:
             floppy_mount(0, (char *) path, 0);
+            break;
+        case VIEW_FILE_FLOPPY_B:
+            floppy_mount(1, (char *) path, 0);
             break;
         case VIEW_FILE_CD:
         case VIEW_CD_FOLDER:
@@ -336,11 +341,13 @@ void osd_core_setup_style(void)
 enum OsdAction {
     ACT_NONE,
     ACT_EJECT_FLOPPY,
+    ACT_EJECT_FLOPPY_B,
     ACT_EJECT_CD,
     ACT_EJECT_RDISK,
     ACT_EJECT_CART,
     ACT_EJECT_MO,
     ACT_HARDRESET,
+    ACT_SEND_F12,
     ACT_FULLSCREEN,
     ACT_EXIT,
     ACT_CLOSE_OSD
@@ -398,14 +405,16 @@ isFirstMoAvailable(void)
 }
 
 static const MenuItem menu_items[] = {
-    { "Load Floppy Image...",      ACT_NONE,         VIEW_FILE_FLOPPY, [] () -> bool { return fdd_get_type(0); }                 },
+    { "Load Floppy A:...",        ACT_NONE,         VIEW_FILE_FLOPPY,   [] () -> bool { return fdd_get_type(0); }               },
+    { "Load Floppy B:...",        ACT_NONE,         VIEW_FILE_FLOPPY_B, [] () -> bool { return fdd_get_type(1); }               },
     { "Load CD-ROM Image...",      ACT_NONE,         VIEW_FILE_CD,     isFirstCdromAvailable                                     },
     { "Mount CD Folder (VISO)...", ACT_NONE,         VIEW_CD_FOLDER,   isFirstCdromAvailable                                     },
     { "Load Removable Disk...",    ACT_NONE,         VIEW_FILE_RDISK,  isFirstRdiskAvailable                                     },
     { "Load Cartridge...",         ACT_NONE,         VIEW_FILE_CART,   [] () -> bool { return machine_has_cartridge(machine); }  },
     { "Load MO Image...",          ACT_NONE,         VIEW_FILE_MO,     isFirstMoAvailable                                        },
     { nullptr, ACT_NONE, VIEW_MENU }, /* separator */
-    { "Eject Floppy",              ACT_EJECT_FLOPPY, VIEW_MENU, [] () -> bool { return fdd_get_type(0) && floppyfns[0][0] != 0; }                        },
+    { "Eject Floppy A:",           ACT_EJECT_FLOPPY,   VIEW_MENU, [] () -> bool { return fdd_get_type(0) && floppyfns[0][0] != 0; } },
+    { "Eject Floppy B:",           ACT_EJECT_FLOPPY_B, VIEW_MENU, [] () -> bool { return fdd_get_type(1) && floppyfns[1][0] != 0; } },
     { "Eject CD-ROM",              ACT_EJECT_CD,     VIEW_MENU, [] () -> bool { return isFirstCdromAvailable() && cdrom[0].image_path[0] != 0; }         },
     { "Eject Removable Disk",      ACT_EJECT_RDISK,  VIEW_MENU, [] () -> bool { return isFirstRdiskAvailable() && rdisk_drives[0].image_path[0] != 0; }  },
     { "Eject Cartridge",           ACT_EJECT_CART,   VIEW_MENU, [] () -> bool { return machine_has_cartridge(machine) && cart_fns[0][0] != 0; }          },
@@ -413,6 +422,7 @@ static const MenuItem menu_items[] = {
     { nullptr, ACT_NONE, VIEW_MENU }, /* separator */
     { "Show Log",                  ACT_NONE,         VIEW_LOG,  [] () -> bool { return true; }  },
     { nullptr, ACT_NONE, VIEW_MENU }, /* separator */
+    { "Send F12 to Machine",       ACT_SEND_F12,     VIEW_MENU, [] () -> bool { return true; }  },
     { "Hard Reset",                ACT_HARDRESET,    VIEW_MENU, [] () -> bool { return true; }  },
     { "Toggle Fullscreen",         ACT_FULLSCREEN,   VIEW_MENU, [] () -> bool { return true; }  },
     { "Exit BluMach",              ACT_EXIT,         VIEW_MENU, [] () -> bool { return true; }  },
@@ -456,7 +466,9 @@ view_title(OsdView v)
 {
     switch (v) {
         case VIEW_FILE_FLOPPY:
-            return "Select Floppy Image";
+            return "Select Floppy Image for A:";
+        case VIEW_FILE_FLOPPY_B:
+            return "Select Floppy Image for B:";
         case VIEW_FILE_CD:
             return "Select CD-ROM Image";
         case VIEW_FILE_RDISK:
@@ -497,6 +509,7 @@ static void activate_menu_item(int idx, bool *close_osd)
 
     switch (mi.action) {
         case ACT_EJECT_FLOPPY: floppy_eject(0);    return;
+        case ACT_EJECT_FLOPPY_B: floppy_eject(1);  return;
         case ACT_EJECT_CD:     cdrom_eject(0);     return;
         case ACT_EJECT_RDISK:  rdisk_eject(0);     return;
         case ACT_EJECT_CART:   cartridge_eject(0); return;
@@ -510,6 +523,11 @@ static void activate_menu_item(int idx, bool *close_osd)
         case ACT_EXIT:
             if (osd_host.request_exit)
                 osd_host.request_exit();
+            *close_osd = true;
+            return;
+        case ACT_SEND_F12:
+            if (osd_host.send_f12)
+                osd_host.send_f12();
             *close_osd = true;
             return;
         case ACT_CLOSE_OSD:    *close_osd = true;  return;
@@ -700,7 +718,7 @@ void osd_core_set_host(const osd_host_t *host)
     if (host)
         osd_host = *host;
     else
-        osd_host = osd_host_t{ nullptr, nullptr };
+        osd_host = osd_host_t{ nullptr, nullptr, nullptr };
 }
 
 void osd_core_set_title(const char *title)

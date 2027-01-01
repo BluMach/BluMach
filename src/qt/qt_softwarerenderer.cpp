@@ -48,15 +48,18 @@ SoftwareRenderer::SoftwareRenderer(QWidget *parent)
 
     /* The OSD animates and reacts to input even when the machine is paused, so
      * keep refreshing while it is on screen. */
-    connect(new QTimer(this), &QTimer::timeout, this, [this]() {
+    auto osd_timer = new QTimer(this);
+    connect(osd_timer, &QTimer::timeout, this, [this]() {
+        /* While running, onPaint() schedules its own refreshes. */
         if (dopause && qt_osd_is_visible())
-            this->render();
+            this->update();
 
         if (!qt_osd_is_visible() && was_osd_visible)
-            this->render();
+            this->update();
 
         was_osd_visible = qt_osd_is_visible();
     });
+    osd_timer->start(16);
 }
 
 void

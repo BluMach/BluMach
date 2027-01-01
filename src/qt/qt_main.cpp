@@ -213,7 +213,7 @@ win_keyboard_handle(uint32_t scancode, int up, int e0, int e1)
 
         /* Normal scan code pass through, pass it through as is if
            it's not an invalid scan code. */
-        if (scancode != 0xFFFF)
+        if ((scancode != 0xFFFF) && !qt_osd_owns_scancode(scancode))
             keyboard_input(!up, scancode);
     }
 }

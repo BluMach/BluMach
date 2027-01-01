@@ -13,6 +13,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 
 #include <QImage>
 #include <QKeyEvent>
@@ -76,9 +77,16 @@ qt_osd_request_exit(void)
     QMetaObject::invokeMethod(main_window, "on_actionExit_triggered", Qt::QueuedConnection);
 }
 
+void
+qt_osd_send_f12(void)
+{
+    QMetaObject::invokeMethod(main_window, "sendF12", Qt::QueuedConnection);
+}
+
 const osd_host_t qt_osd_host = {
     qt_osd_toggle_fullscreen,
-    qt_osd_request_exit
+    qt_osd_request_exit,
+    qt_osd_send_f12
 };
 
 void
@@ -359,6 +367,13 @@ qt_osd_vulkan_set_min_image(int min_image)
         vk_init_info.MinImageCount = min_image;
     }
 }
+}
+
+bool
+qt_osd_owns_scancode(uint32_t scancode)
+{
+    /* A bare F12 bound to the OSD must not reach the guest as well. */
+    return (scancode == 0x58) && !strcmp(acc_keys[FindAccelerator("toggle_osd")].seq, "F12");
 }
 
 bool

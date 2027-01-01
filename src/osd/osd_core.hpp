@@ -15,6 +15,7 @@
 typedef struct osd_host_t {
     void (*toggle_fullscreen)(void);
     void (*request_exit)(void);
+    void (*send_f12)(void);
 } osd_host_t;
 
 void osd_core_set_host(const osd_host_t *host);
