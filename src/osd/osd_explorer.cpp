@@ -228,7 +228,9 @@ OsdExplorer::Draw()
         if (scroll_pending_ && index == selection_)
             ImGui::SetScrollHereY();
         ImGui::SameLine(osd_core_scaled(8.0f));
+        ImGui::PushStyleColor(ImGuiCol_Text, osd_core_row_color(index == selection_, false));
         ImGui::TextUnformatted(entries_[index].name.c_str());
+        ImGui::PopStyleColor();
         ImGui::PopID();
     }
     if (count == 0)

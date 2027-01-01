@@ -129,6 +129,9 @@ void qt_set_sequence_auto_mnemonic(bool b);
 #include "qt_mediamenu.hpp"
 #include "qt_util.hpp"
 #include "qt_osd.hpp"
+#include "qt_blumach_theme.hpp"
+
+#include <QToolButton>
 
 #if defined __unix__ && !defined __HAIKU__
 #    ifndef Q_OS_MACOS
@@ -396,7 +399,32 @@ MainWindow::MainWindow(QWidget *parent)
 #ifdef Q_OS_WINDOWS
     util::setWin11RoundedCorners(this->winId(), (hide_status_bar ? false : true));
 #endif
-    statusBar()->setStyleSheet("QStatusBar::item {border: None; } QStatusBar QLabel { margin-right: 2px; margin-bottom: 1px; }");
+    BluMachTheme::applyWindowFrame(this);
+    menuBar()->setStyleSheet(BluMachTheme::menuBarStyle());
+    ui->toolBar->setStyleSheet(BluMachTheme::toolBarStyle());
+    statusBar()->setStyleSheet(BluMachTheme::statusBarStyle());
+
+    ui->toolBar->setIconSize(QSize(20, 20));
+    const std::pair<QAction *, BluMachTheme::Glyph> glyphs[] = {
+        { ui->actionPause,           BluMachTheme::Glyph::Pause       },
+        { ui->actionFast_forward,    BluMachTheme::Glyph::FastForward },
+        { ui->actionHard_Reset,      BluMachTheme::Glyph::Reset       },
+        { ui->actionACPI_Shutdown,   BluMachTheme::Glyph::Power       },
+        { ui->actionSettings,        BluMachTheme::Glyph::Settings    },
+        { ui->actionTake_screenshot, BluMachTheme::Glyph::Screenshot  },
+        { ui->actionCopy_screenshot, BluMachTheme::Glyph::Copy        }
+    };
+    for (const auto &[action, glyph] : glyphs) {
+        action->setIcon(BluMachTheme::icon(glyph));
+        /* The glyphs are drawn for the dark frame, not for a menu. */
+        action->setIconVisibleInMenu(false);
+    }
+    for (QAction *action : { ui->actionCtrl_Alt_Del, ui->actionCtrl_Alt_Esc }) {
+        if (auto *button = qobject_cast<QToolButton *>(ui->toolBar->widgetForAction(action))) {
+            button->setToolButtonStyle(Qt::ToolButtonTextOnly);
+            button->setProperty("keycap", true);
+        }
+    }
     this->centralWidget()->setStyleSheet("background-color: black;");
     ui->toolBar->setVisible(!hide_tool_bar);
 #ifdef _WIN32
@@ -2589,7 +2617,7 @@ MainWindow::setSendKeyboardInput(bool enabled)
 void
 MainWindow::updateUiPauseState()
 {
-    const auto pause_icon   = dopause ? QIcon(":/menuicons/qt/icons/run.ico") : QIcon(":/menuicons/qt/icons/pause.ico");
+    const auto pause_icon   = BluMachTheme::icon(dopause ? BluMachTheme::Glyph::Run : BluMachTheme::Glyph::Pause);
     const auto tooltip_text = dopause ? QString(tr("Resume execution")) : QString(tr("Pause execution"));
     const auto menu_text    = dopause ? QString(tr("Re&sume")) : QString(tr("&Pause"));
     ui->actionPause->setIcon(pause_icon);

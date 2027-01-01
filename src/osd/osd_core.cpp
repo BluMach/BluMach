@@ -109,6 +109,13 @@ static bool        log_scroll_pending = false;
 
 static void show_main_menu(void);
 
+unsigned int osd_core_row_color(bool selected, bool dim)
+{
+    if (selected)
+        return IM_COL32(28, 37, 44, 255);
+    return ImGui::GetColorU32(dim ? ImGuiCol_TextDisabled : ImGuiCol_Text);
+}
+
 static const char *tr_osd(const char *text)
 {
     return osd_host.translate ? osd_host.translate(text) : text;
@@ -314,10 +321,10 @@ void osd_core_setup_style(void)
     osd_style_base      = ImGuiStyle();
     ImGuiStyle &s       = osd_style_base;
     s.WindowRounding    = 0.0f;
-    s.ChildRounding     = 6.0f;
-    s.FrameRounding     = 6.0f;
-    s.ScrollbarRounding = 6.0f;
-    s.GrabRounding      = 6.0f;
+    s.ChildRounding     = 3.0f;
+    s.FrameRounding     = 3.0f;
+    s.ScrollbarRounding = 3.0f;
+    s.GrabRounding      = 3.0f;
     s.WindowBorderSize  = 0.0f;
     s.FrameBorderSize   = 0.0f;
     s.ItemSpacing       = ImVec2(8, 4);
@@ -325,10 +332,11 @@ void osd_core_setup_style(void)
     s.FramePadding      = ImVec2(8, 4);
     s.ScrollbarSize     = 8.0f;
 
-    const ImVec4 night  = ImVec4(0.055f, 0.075f, 0.125f, 0.97f);
-    const ImVec4 raised = ImVec4(0.110f, 0.145f, 0.220f, 1.00f);
-    const ImVec4 blue   = ImVec4(0.145f, 0.390f, 0.920f, 1.00f);
-    const ImVec4 bright = ImVec4(0.230f, 0.510f, 0.965f, 1.00f);
+    const ImVec4 night    = ImVec4(0.063f, 0.153f, 0.227f, 0.97f);
+    const ImVec4 raised   = ImVec4(0.106f, 0.224f, 0.314f, 1.00f);
+    const ImVec4 blue     = ImVec4(0.192f, 0.357f, 0.494f, 1.00f);
+    const ImVec4 concrete = ImVec4(0.902f, 0.886f, 0.859f, 1.00f);
+    const ImVec4 pressed  = ImVec4(0.800f, 0.780f, 0.745f, 1.00f);
 
     ImVec4 *c = s.Colors;
     c[ImGuiCol_WindowBg]             = night;
@@ -337,24 +345,25 @@ void osd_core_setup_style(void)
     c[ImGuiCol_Border]               = raised;
     c[ImGuiCol_TitleBg]              = raised;
     c[ImGuiCol_TitleBgActive]        = raised;
-    c[ImGuiCol_Header]               = blue;
-    c[ImGuiCol_HeaderHovered]        = blue;
-    c[ImGuiCol_HeaderActive]         = bright;
+    /* The selected row is a light bar; see osd_core_row_color(). */
+    c[ImGuiCol_Header]               = concrete;
+    c[ImGuiCol_HeaderHovered]        = concrete;
+    c[ImGuiCol_HeaderActive]         = pressed;
     c[ImGuiCol_Button]               = raised;
     c[ImGuiCol_ButtonHovered]        = blue;
-    c[ImGuiCol_ButtonActive]         = bright;
+    c[ImGuiCol_ButtonActive]         = blue;
     c[ImGuiCol_FrameBg]              = raised;
     c[ImGuiCol_FrameBgHovered]       = raised;
     c[ImGuiCol_FrameBgActive]        = blue;
-    c[ImGuiCol_CheckMark]            = bright;
+    c[ImGuiCol_CheckMark]            = concrete;
     c[ImGuiCol_ScrollbarBg]          = ImVec4(0.0f, 0.0f, 0.0f, 0.0f);
     c[ImGuiCol_ScrollbarGrab]        = raised;
     c[ImGuiCol_ScrollbarGrabHovered] = blue;
-    c[ImGuiCol_ScrollbarGrabActive]  = bright;
-    c[ImGuiCol_Text]                 = ImVec4(0.945f, 0.960f, 0.985f, 1.00f);
-    c[ImGuiCol_TextDisabled]         = ImVec4(0.560f, 0.620f, 0.720f, 1.00f);
+    c[ImGuiCol_ScrollbarGrabActive]  = blue;
+    c[ImGuiCol_Text]                 = concrete;
+    c[ImGuiCol_TextDisabled]         = ImVec4(0.522f, 0.596f, 0.659f, 1.00f);
     c[ImGuiCol_Separator]            = raised;
-    c[ImGuiCol_NavHighlight]         = bright;
+    c[ImGuiCol_NavHighlight]         = concrete;
 
     osd_style_ready = true;
     apply_layout_scale();
@@ -693,15 +702,14 @@ static bool draw_menu(void)
         const ImVec2 next = ImGui::GetCursorScreenPos();
         ImDrawList  *draw = ImGui::GetWindowDrawList();
         const float  y    = pos.y + (row_height - ImGui::GetTextLineHeight()) * 0.5f;
-        draw->AddText(ImVec2(pos.x + pad, y), ImGui::GetColorU32(ImGuiCol_Text), row.label.c_str());
+        draw->AddText(ImVec2(pos.x + pad, y), osd_core_row_color(i == menu_sel, false), row.label.c_str());
 
         bool ejected = false;
         if (!row.detail.empty()) {
             const float x     = pos.x + std::max(osd_core_scaled(44.0f),
                                                  ImGui::CalcTextSize(row.label.c_str()).x + pad * 2.0f);
             const float right = pos.x + full - (row.eject != ACT_NONE ? row_height : pad);
-            const ImU32 color = ImGui::GetColorU32((row.eject != ACT_NONE || i == menu_sel) ? ImGuiCol_Text
-                                                                                           : ImGuiCol_TextDisabled);
+            const ImU32 color = osd_core_row_color(i == menu_sel, row.eject == ACT_NONE);
             draw->PushClipRect(ImVec2(x, pos.y), ImVec2(right, pos.y + row_height), true);
             draw->AddText(ImVec2(x, y), color, row.detail.c_str());
             draw->PopClipRect();

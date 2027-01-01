@@ -22,6 +22,9 @@ typedef struct osd_host_t {
 
 void osd_core_set_host(const osd_host_t *host);
 
+/* Text colour (ImU32) of a list row; the selected row is a light bar. */
+unsigned int osd_core_row_color(bool selected, bool dim);
+
 /* Translate an OSD string through the host, if it can. */
 const char *osd_core_tr(const char *text);
 

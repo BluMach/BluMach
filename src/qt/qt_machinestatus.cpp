@@ -51,7 +51,9 @@ extern int          is_dynarec_active(void);
 #include <QTimer>
 #include <QStatusBar>
 #include <QMenu>
+#include <QFileInfo>
 #include <QScreen>
+#include <QStyle>
 
 #include "qt_mediamenu.hpp"
 #include "qt_mainwindow.hpp"
@@ -384,6 +386,24 @@ struct MachineStatus::States {
     std::array<StateEmpty, 2>                  cartridge;
     StateEmptyActive                           cassette;
     std::array<StateEmptyActive, FDD_NUM>      fdd;
+    std::array<std::unique_ptr<ClickableLabel>, FDD_NUM> fddName;
+
+    void updateFloppyName(int i)
+    {
+        QLabel *label = fddName[i].get();
+        if (!label)
+            return;
+
+        QString path = QString::fromUtf8(floppyfns[i]);
+        if (path.startsWith(QStringLiteral("wp://")))
+            path.remove(0, 5);
+        const QString name = path.isEmpty() ? MachineStatus::tr("(empty)") : QFileInfo(path).fileName();
+        const QString text = QStringLiteral("%1: %2").arg(QChar('A' + i)).arg(name);
+        label->setText(label->fontMetrics().elidedText(text, Qt::ElideMiddle, 200));
+        label->setProperty("empty", path.isEmpty());
+        label->style()->unpolish(label);
+        label->style()->polish(label);
+    }
     std::array<StateEmptyActive, CDROM_NUM>    cdrom;
     std::array<StateEmptyActive, RDISK_NUM>    rdisk;
     std::array<StateEmptyActive, MO_NUM>       mo;
@@ -568,6 +588,7 @@ MachineStatus::refreshEmptyIcons()
     for (size_t i = 0; i < FDD_NUM; ++i) {
         d->fdd[i].setEmpty(machine_status.fdd[i].empty);
         d->fdd[i].setWriteProtected(machine_status.fdd[i].write_prot);
+        d->updateFloppyName(i);
     }
     for (size_t i = 0; i < CDROM_NUM; ++i)
         d->cdrom[i].setEmpty(machine_status.cdrom[i].empty);
@@ -728,6 +749,8 @@ MachineStatus::refresh(QStatusBar *sbar)
     }
     for (size_t i = 0; i < FDD_NUM; ++i) {
         sbar->removeWidget(d->fdd[i].label.get());
+        sbar->removeWidget(d->fddName[i].get());
+        d->fddName[i].reset();
     }
     for (size_t i = 0; i < CDROM_NUM; i++) {
         sbar->removeWidget(d->cdrom[i].label.get());
@@ -816,6 +839,19 @@ MachineStatus::refresh(QStatusBar *sbar)
         d->fdd[i].label->setToolTip(MediaMenu::ptr->floppyMenus[i]->toolTip());
         d->fdd[i].label->setAcceptDrops(true);
         sbar->addWidget(d->fdd[i].label.get());
+
+        d->fddName[i] = std::make_unique<ClickableLabel>();
+        d->fddName[i]->setProperty("mediaName", true);
+        d->updateFloppyName(i);
+        connect(d->fddName[i].get(), &ClickableLabel::clicked, [i](QPoint pos) {
+            MediaMenu::ptr->floppyMenus[i]->popup(pos - QPoint(0, MediaMenu::ptr->floppyMenus[i]->sizeHint().height()));
+        });
+        connect(d->fddName[i].get(), &ClickableLabel::dropped, [i](QString str) {
+            MediaMenu::ptr->floppyMount(i, str, false);
+        });
+        d->fddName[i]->setToolTip(MediaMenu::ptr->floppyMenus[i]->toolTip());
+        d->fddName[i]->setAcceptDrops(true);
+        sbar->addWidget(d->fddName[i].get());
     });
 
     iterateCDROM([this, sbar](int i) {
@@ -1098,6 +1134,10 @@ MachineStatus::updateTip(int tag)
         case SB_FLOPPY:
             if (d->fdd[item].label && MediaMenu::ptr->floppyMenus[item])
                 d->fdd[item].label->setToolTip(MediaMenu::ptr->floppyMenus[item]->toolTip());
+            if (d->fddName[item] && MediaMenu::ptr->floppyMenus[item]) {
+                d->fddName[item]->setToolTip(MediaMenu::ptr->floppyMenus[item]->toolTip());
+                d->updateFloppyName(item);
+            }
             break;
         case SB_CDROM:
             if (d->cdrom[item].label && MediaMenu::ptr->cdromMenus[item])
