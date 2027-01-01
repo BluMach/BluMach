@@ -25,12 +25,14 @@
 #include <QTimer>
 #include "qt_util.hpp"
 #include "qt_osd.hpp"
+#include "qt_blumach_screenlook.hpp"
 
 extern "C" {
 #include <86box/86box.h>
 #include <86box/path.h>
 #include <86box/plat.h>
 #include <86box/video.h>
+#include <86box/video_panel.h>
 }
 
 SoftwareRenderer::SoftwareRenderer(QWidget *parent)
@@ -199,12 +201,20 @@ SoftwareRenderer::onPaint(QPaintDevice *device)
 
     QPainter painter(device);
     painter.setRenderHint(QPainter::SmoothPixmapTransform, video_filter_method > 0 ? true : false);
-    painter.fillRect(0, 0, device->width(), device->height(), QColorConstants::Black);
+    const bool look  = BluMachScreenLook::enabled() && cur_image != -1 && !source.isEmpty();
+    const int  panel = (int) (video_panel_description(r_monitor_index) >> VIDEO_PANEL_KIND_SHIFT);
+    if (look && !destination.contains(QRect(0, 0, width(), height()))) {
+        BluMachScreenLook::paintStage(painter, size(), destination, panel);
+        painter.fillRect(destination, QColorConstants::Black);
+    } else
+        painter.fillRect(0, 0, device->width(), device->height(), QColorConstants::Black);
     if (cur_image != -1) {
         painter.setCompositionMode(QPainter::CompositionMode_Plus);
         painter.drawImage(destination, *images[cur_image], source);
         painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
     }
+    if (look)
+        BluMachScreenLook::paintOverlay(painter, destination, source.size(), panel, devicePixelRatioF());
 
     if (osd) {
         painter.setRenderHint(QPainter::SmoothPixmapTransform, false);

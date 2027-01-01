@@ -234,6 +234,8 @@ add_library(ui STATIC
     qt_blumach_theme.hpp
     qt_blumach_sheet.cpp
     qt_blumach_sheet.hpp
+    qt_blumach_screenlook.cpp
+    qt_blumach_screenlook.hpp
 
     qt_settings.cpp
     qt_settings.hpp
