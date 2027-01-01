@@ -48,7 +48,7 @@ WindowsDarkModeFilter::reselectDarkMode()
         else {
             if (f.open(QFile::ReadOnly | QFile::Text)) {
                 QTextStream ts(&f);
-                qApp->setStyleSheet(ts.readAll());
+                qApp->setStyleSheet(util::blumachDarkStyle(ts.readAll()));
             } else
                 printf("Unable to set stylesheet, unable to open file\n");
         }
@@ -58,10 +58,7 @@ WindowsDarkModeFilter::reselectDarkMode()
         NewDarkMode = TRUE;
     } else {
         qApp->setStyleSheet("");
-        QPalette palette(qApp->style()->standardPalette());
-        palette.setColor(QPalette::Link, Qt::blue);
-        palette.setColor(QPalette::LinkVisited, Qt::magenta);
-        qApp->setPalette(palette);
+        qApp->setPalette(util::lightUiPalette());
         window->resize(window->size());
         NewDarkMode = FALSE;
     }

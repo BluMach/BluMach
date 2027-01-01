@@ -86,39 +86,72 @@ isWindowsLightTheme(void)
     return i == 1;
 }
 
+/* Casa Blu, the colours of the application icon: ceramic blue over concrete by
+ * day and over a night blue in the dark scheme. */
+static QPalette
+blumachPalette(const char *window, const char *base, const char *alternate, const char *text, const char *muted,
+               const char *button, const char *highlight, const char *link, const char *light, const char *mid,
+               const char *dark, const char *shadow, const char *tip, const char *tipText)
+{
+    const auto color = [](const char *name) { return QColor(QLatin1String(name)); };
+
+    QPalette palette;
+    palette.setColor(QPalette::Window, color(window));
+    palette.setColor(QPalette::WindowText, color(text));
+    palette.setColor(QPalette::Base, color(base));
+    palette.setColor(QPalette::AlternateBase, color(alternate));
+    palette.setColor(QPalette::ToolTipBase, color(tip));
+    palette.setColor(QPalette::ToolTipText, color(tipText));
+    palette.setColor(QPalette::Text, color(text));
+    palette.setColor(QPalette::Button, color(button));
+    palette.setColor(QPalette::ButtonText, color(text));
+    palette.setColor(QPalette::BrightText, color(text));
+    palette.setColor(QPalette::Link, color(link));
+    palette.setColor(QPalette::LinkVisited, color(muted));
+    palette.setColor(QPalette::Highlight, color(highlight));
+    palette.setColor(QPalette::HighlightedText, QColor(QStringLiteral("#ffffff")));
+    palette.setColor(QPalette::Light, color(light));
+    palette.setColor(QPalette::Midlight, color(alternate));
+    palette.setColor(QPalette::Mid, color(mid));
+    palette.setColor(QPalette::Dark, color(dark));
+    palette.setColor(QPalette::Shadow, color(shadow));
+    palette.setColor(QPalette::PlaceholderText, color(muted));
+    palette.setColor(QPalette::Disabled, QPalette::WindowText, color(muted));
+    palette.setColor(QPalette::Disabled, QPalette::Text, color(muted));
+    palette.setColor(QPalette::Disabled, QPalette::ButtonText, color(muted));
+    palette.setColor(QPalette::Disabled, QPalette::HighlightedText, color(muted));
+    palette.setColor(QPalette::Disabled, QPalette::Highlight, color(mid));
+    return palette;
+}
+
 QPalette
 darkUiPalette()
 {
-    QPalette palette;
-    const QColor window(QStringLiteral("#272727"));
-    const QColor text(QStringLiteral("#E3E3E3"));
-    const QColor disabledText(QStringLiteral("#8B8B8B"));
-    palette.setColor(QPalette::Window, window);
-    palette.setColor(QPalette::WindowText, text);
-    palette.setColor(QPalette::Base, window);
-    palette.setColor(QPalette::AlternateBase, QColor(QStringLiteral("#383838")));
-    palette.setColor(QPalette::ToolTipBase, QColor(QStringLiteral("#616161")));
-    palette.setColor(QPalette::ToolTipText, text);
-    palette.setColor(QPalette::Text, text);
-    palette.setColor(QPalette::Button, QColor(QStringLiteral("#525252")));
-    palette.setColor(QPalette::ButtonText, text);
-    palette.setColor(QPalette::BrightText, text);
-    palette.setColor(QPalette::Link, text);
-    palette.setColor(QPalette::LinkVisited, QColor(QStringLiteral("#BDBDBD")));
-    palette.setColor(QPalette::Highlight, QColor(QStringLiteral("#616161")));
-    palette.setColor(QPalette::HighlightedText, text);
-    palette.setColor(QPalette::Light, QColor(QStringLiteral("#767676")));
-    palette.setColor(QPalette::Midlight, QColor(QStringLiteral("#666666")));
-    palette.setColor(QPalette::Mid, QColor(QStringLiteral("#525252")));
-    palette.setColor(QPalette::Dark, QColor(QStringLiteral("#383838")));
-    palette.setColor(QPalette::Shadow, QColor(QStringLiteral("#181818")));
-    palette.setColor(QPalette::PlaceholderText, disabledText);
-    palette.setColor(QPalette::Disabled, QPalette::WindowText, disabledText);
-    palette.setColor(QPalette::Disabled, QPalette::Text, disabledText);
-    palette.setColor(QPalette::Disabled, QPalette::ButtonText, disabledText);
-    palette.setColor(QPalette::Disabled, QPalette::HighlightedText, disabledText);
-    palette.setColor(QPalette::Disabled, QPalette::Highlight, QColor(QStringLiteral("#444444")));
-    return palette;
+    return blumachPalette("#0f1c28", "#0f1c28", "#16283a", "#e6e2db", "#7f93a4", "#223a4e", "#315b7e", "#8db4d8",
+                          "#4c6a82", "#223a4e", "#16283a", "#070d13", "#315b7e", "#e6e2db");
+}
+
+QPalette
+lightUiPalette()
+{
+    return blumachPalette("#e6e2db", "#f5f2ed", "#eeeae3", "#28343d", "#6f7a82", "#dcd7ce", "#315b7e", "#315b7e",
+                          "#fbf9f6", "#c3bdb2", "#a9a398", "#28343d", "#28343d", "#e6e2db");
+}
+
+QString
+blumachDarkStyle(QString sheet)
+{
+    /* The bundled dark sheet is written in greys; move them to the night blues. */
+    static const char *const map[][2] = {
+        { "#272727", "#0f1c28" }, { "#2C2C2C", "#11202d" }, { "#333333", "#16283a" }, { "#353535", "#16283a" },
+        { "#383838", "#16283a" }, { "#414141", "#1e3242" }, { "#444444", "#1e3242" }, { "#454545", "#1e3242" },
+        { "#525252", "#223a4e" }, { "#616161", "#315b7e" }, { "#666666", "#3a566a" }, { "#767676", "#4c6a82" },
+        { "#898989", "#7f93a4" }, { "#8B8B8B", "#7f93a4" }, { "#9B9B9B", "#9fb1c1" }, { "#A9A9A9", "#9fb1c1" },
+        { "#E3E3E3", "#e6e2db" }
+    };
+    for (const auto &entry : map)
+        sheet.replace(QLatin1String(entry[0]), QLatin1String(entry[1]), Qt::CaseInsensitive);
+    return sheet;
 }
 
 void

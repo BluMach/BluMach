@@ -3551,3 +3551,36 @@ msgstr ""
 
 msgid "Screen look"
 msgstr ""
+
+msgid "Year"
+msgstr ""
+
+msgid "Status"
+msgstr ""
+
+msgid "%1 computers documented"
+msgstr ""
+
+msgid "Cover"
+msgstr ""
+
+msgid "Ready to create"
+msgstr ""
+
+msgid "With a picture"
+msgstr ""
+
+msgid "Manufacturers"
+msgstr ""
+
+msgid "Years"
+msgstr ""
+
+msgid "Year by year"
+msgstr ""
+
+msgid "Used lately"
+msgstr ""
+
+msgid "Open the collection on this cover"
+msgstr ""
