@@ -3530,3 +3530,18 @@ msgstr ""
 
 msgid "Enter: choose   Left: up   Tab: all files   Esc: back"
 msgstr ""
+
+msgid "Machine sheet"
+msgstr ""
+
+msgid "Sheet"
+msgstr ""
+
+msgid "Family"
+msgstr ""
+
+msgid "This machine has no sheet in the catalogue."
+msgstr ""
+
+msgid "Several catalogue sheets share this board:"
+msgstr ""

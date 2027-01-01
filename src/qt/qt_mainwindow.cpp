@@ -130,6 +130,7 @@ void qt_set_sequence_auto_mnemonic(bool b);
 #include "qt_util.hpp"
 #include "qt_osd.hpp"
 #include "qt_blumach_theme.hpp"
+#include "qt_blumach_sheet.hpp"
 
 #include <QToolButton>
 
@@ -342,14 +343,14 @@ MainWindow::MainWindow(QWidget *parent)
     statusBar()->addPermanentWidget(hertz_label);
     frameRateTimer->start(1000);
 
-    num_icon        = QIcon(":/settings/qt/icons/num_lock_on.ico");
-    num_icon_off    = QIcon(":/settings/qt/icons/num_lock_off.ico");
-    scroll_icon     = QIcon(":/settings/qt/icons/scroll_lock_on.ico");
-    scroll_icon_off = QIcon(":/settings/qt/icons/scroll_lock_off.ico");
-    caps_icon       = QIcon(":/settings/qt/icons/caps_lock_on.ico");
-    caps_icon_off   = QIcon(":/settings/qt/icons/caps_lock_off.ico");
-    kana_icon       = QIcon(":/settings/qt/icons/kana_lock_on.ico");
-    kana_icon_off   = QIcon(":/settings/qt/icons/kana_lock_off.ico");
+    num_icon = BluMachTheme::lockIcon(QStringLiteral("1"), true);
+    num_icon_off = BluMachTheme::lockIcon(QStringLiteral("1"), false);
+    scroll_icon = BluMachTheme::lockIcon(QStringLiteral("\u2193"), true);
+    scroll_icon_off = BluMachTheme::lockIcon(QStringLiteral("\u2193"), false);
+    caps_icon = BluMachTheme::lockIcon(QStringLiteral("A"), true);
+    caps_icon_off = BluMachTheme::lockIcon(QStringLiteral("A"), false);
+    kana_icon = BluMachTheme::lockIcon(QStringLiteral("K"), true);
+    kana_icon_off = BluMachTheme::lockIcon(QStringLiteral("K"), false);
 
     num_label = new QLabel;
     num_label->setPixmap(num_icon_off.pixmap(QSize(16, 16)));
@@ -425,6 +426,28 @@ MainWindow::MainWindow(QWidget *parent)
             button->setProperty("keycap", true);
         }
     }
+
+    sheetAction = new QAction(BluMachTheme::icon(BluMachTheme::Glyph::Sheet), tr("Machine sheet"), this);
+    sheetAction->setCheckable(true);
+    sheetAction->setIconVisibleInMenu(false);
+    ui->menuView->addAction(sheetAction);
+    ui->toolBar->addSeparator();
+    ui->toolBar->addAction(sheetAction);
+    connect(sheetAction, &QAction::toggled, this, [this](bool checked) {
+        auto *sheet = findChild<BluMachMachineSheet *>();
+        if (!sheet && checked) {
+            sheet = new BluMachMachineSheet(this);
+            connect(sheet, &BluMachMachineSheet::visibilityChanged, sheetAction, &QAction::setChecked);
+        }
+        if (!sheet)
+            return;
+        if (checked) {
+            /* The sheet leaves the emulator running; do not keep captured keys down. */
+            releaseKeyboard();
+            keyboard_all_up();
+        }
+        sheet->setVisible(checked);
+    });
     this->centralWidget()->setStyleSheet("background-color: black;");
     ui->toolBar->setVisible(!hide_tool_bar);
 #ifdef _WIN32
@@ -1471,6 +1494,12 @@ MainWindow::on_actionSend_F1_triggered()
     if (!keyboard_get_in_reset())
         keyboard_input(0, 0x3b);
     keyboard_toggle_override();
+}
+
+void
+MainWindow::showMachineSheet()
+{
+    sheetAction->setChecked(true);
 }
 
 void

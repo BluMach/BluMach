@@ -60,6 +60,7 @@ extern int          is_dynarec_active(void);
 #include "qt_soundgain.hpp"
 #include "qt_preferences.hpp"
 #include "qt_iconindicators.hpp"
+#include "qt_blumach_theme.hpp"
 
 #include <array>
 
@@ -326,36 +327,36 @@ struct MachineStatus::States {
 
     States(QObject *parent)
     {
-        pixmaps.cartridge.load(QIcon(":/settings/qt/icons/cartridge.ico"));
-        pixmaps.cassette.load(QIcon(":/settings/qt/icons/cassette.ico"));
-        pixmaps.floppy_disabled.normal                  = QIcon(":/settings/qt/icons/floppy_disabled.ico").pixmap(pixmap_size);
+        pixmaps.cartridge.load(BluMachTheme::icon(BluMachTheme::Glyph::Cartridge));
+        pixmaps.cassette.load(BluMachTheme::icon(BluMachTheme::Glyph::Cassette));
+        pixmaps.floppy_disabled.normal                  = BluMachTheme::icon(BluMachTheme::Glyph::Floppy35).pixmap(pixmap_size, QIcon::Disabled);
         pixmaps.floppy_disabled.active                  = pixmaps.floppy_disabled.normal;
         pixmaps.floppy_disabled.read_write_active       = pixmaps.floppy_disabled.normal;
         pixmaps.floppy_disabled.empty                   = pixmaps.floppy_disabled.normal;
         pixmaps.floppy_disabled.empty_active            = pixmaps.floppy_disabled.normal;
         pixmaps.floppy_disabled.empty_write_active      = pixmaps.floppy_disabled.normal;
         pixmaps.floppy_disabled.empty_read_write_active = pixmaps.floppy_disabled.normal;
-        pixmaps.floppy_525.load(QIcon(":/settings/qt/icons/floppy_525.ico"));
-        pixmaps.floppy_35.load(QIcon(":/settings/qt/icons/floppy_35.ico"));
-        pixmaps.cdrom.load(QIcon(":/settings/qt/icons/cdrom.ico"));
-        pixmaps.dvdrom.load(QIcon(":/settings/qt/icons/dvdrom.ico"));
-        pixmaps.rdisk_disabled.normal                  = QIcon(":/settings/qt/icons/rdisk_disabled.ico").pixmap(pixmap_size);
+        pixmaps.floppy_525.load(BluMachTheme::icon(BluMachTheme::Glyph::Floppy525));
+        pixmaps.floppy_35.load(BluMachTheme::icon(BluMachTheme::Glyph::Floppy35));
+        pixmaps.cdrom.load(BluMachTheme::icon(BluMachTheme::Glyph::Disc));
+        pixmaps.dvdrom.load(BluMachTheme::icon(BluMachTheme::Glyph::Dvd));
+        pixmaps.rdisk_disabled.normal                  = BluMachTheme::icon(BluMachTheme::Glyph::Removable).pixmap(pixmap_size, QIcon::Disabled);
         pixmaps.rdisk_disabled.active                  = pixmaps.rdisk_disabled.normal;
         pixmaps.rdisk_disabled.read_write_active       = pixmaps.rdisk_disabled.normal;
         pixmaps.rdisk_disabled.empty                   = pixmaps.rdisk_disabled.normal;
         pixmaps.rdisk_disabled.empty_active            = pixmaps.rdisk_disabled.normal;
         pixmaps.rdisk_disabled.empty_write_active      = pixmaps.rdisk_disabled.normal;
         pixmaps.rdisk_disabled.empty_read_write_active = pixmaps.rdisk_disabled.normal;
-        pixmaps.rdisk.load(QIcon(":/settings/qt/icons/rdisk.ico"));
-        pixmaps.zip.load(QIcon(":/settings/qt/icons/zip.ico"));
-        pixmaps.jaz.load(QIcon(":/settings/qt/icons/jaz.ico"));
-        pixmaps.mo.load(QIcon(":/settings/qt/icons/mo.ico"));
-        pixmaps.tape.load(QIcon(":/settings/qt/icons/tape.ico"));
-        pixmaps.hd.load(QIcon(":/settings/qt/icons/hard_disk.ico"));
-        pixmaps.net.load(QIcon(":/settings/qt/icons/network.ico"));
-        pixmaps.sound.load(QIcon(":/settings/qt/icons/sound.ico"));
-        pixmaps.dynarec.normal                          = QIcon(":/menuicons/qt/icons/recompiler.ico").pixmap(pixmap_size);
-        pixmaps.dynarec.disabled                        = QIcon(":/menuicons/qt/icons/interpreter.ico").pixmap(pixmap_size);
+        pixmaps.rdisk.load(BluMachTheme::icon(BluMachTheme::Glyph::Removable));
+        pixmaps.zip.load(BluMachTheme::icon(BluMachTheme::Glyph::Removable));
+        pixmaps.jaz.load(BluMachTheme::icon(BluMachTheme::Glyph::Removable));
+        pixmaps.mo.load(BluMachTheme::icon(BluMachTheme::Glyph::Optical));
+        pixmaps.tape.load(BluMachTheme::icon(BluMachTheme::Glyph::Tape));
+        pixmaps.hd.load(BluMachTheme::icon(BluMachTheme::Glyph::HardDisk));
+        pixmaps.net.load(BluMachTheme::icon(BluMachTheme::Glyph::Network));
+        pixmaps.sound.load(BluMachTheme::icon(BluMachTheme::Glyph::Sound));
+        pixmaps.dynarec.normal                          = BluMachTheme::icon(BluMachTheme::Glyph::Chip).pixmap(pixmap_size);
+        pixmaps.dynarec.disabled                        = BluMachTheme::icon(BluMachTheme::Glyph::Chip).pixmap(pixmap_size, QIcon::Disabled);
 
         cartridge[0].pixmaps = &pixmaps.cartridge;
         cartridge[1].pixmaps = &pixmaps.cartridge;

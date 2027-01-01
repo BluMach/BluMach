@@ -382,6 +382,7 @@ enum OsdAction {
     ACT_EJECT_MO,
     ACT_HARDRESET,
     ACT_SEND_F12,
+    ACT_SHEET,
     ACT_FULLSCREEN,
     ACT_EXIT,
     ACT_CLOSE_OSD
@@ -493,6 +494,7 @@ build_rows(void)
     item("Full screen", ACT_FULLSCREEN, VIEW_MENU);
     item("Send F12", ACT_SEND_F12, VIEW_MENU);
     item("Hard reset", ACT_HARDRESET, VIEW_MENU);
+    item("Machine sheet", ACT_SHEET, VIEW_MENU);
     item("Event log", ACT_NONE, VIEW_LOG);
     item("Exit", ACT_EXIT, VIEW_MENU);
 
@@ -602,6 +604,10 @@ static void run_action(OsdAction action, OsdView view, bool *close_osd)
         case ACT_SEND_F12:
             if (osd_host.send_f12)
                 osd_host.send_f12();
+            break;
+        case ACT_SHEET:
+            if (osd_host.show_sheet)
+                osd_host.show_sheet();
             break;
         case ACT_EXIT:
             if (osd_host.request_exit)

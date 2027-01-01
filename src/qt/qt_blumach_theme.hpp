@@ -24,16 +24,38 @@ enum class Glyph {
     Power,
     Settings,
     Screenshot,
-    Copy
+    Copy,
+    Sheet,
+    Floppy35,
+    Floppy525,
+    Disc,
+    Dvd,
+    HardDisk,
+    Removable,
+    Optical,
+    Cassette,
+    Tape,
+    Cartridge,
+    Network,
+    Sound,
+    Chip
 };
 
-/* Line icon drawn in the theme colours, sharp at any scale. */
+/* Line icon drawn in the theme colours, sharp at any scale. The disabled
+ * mode is the faint variant used for empty drives. */
 QIcon icon(Glyph glyph);
+
+/* Key cap with a legend, lit or unlit, for the keyboard lock indicators. */
+QIcon lockIcon(const QString &legend, bool lit);
 
 /* The machine window keeps a dark frame around the screen in every palette. */
 QString menuBarStyle();
 QString toolBarStyle();
 QString statusBarStyle();
+
+/* Widget and rich text styles of the machine sheet. */
+QString sheetStyle();
+QString sheetDocumentStyle();
 
 /* Match the native title bar to the frame where the platform allows it. */
 void applyWindowFrame(QWidget *window);
